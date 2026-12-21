@@ -27,7 +27,8 @@ function isFinderModule(row: number, col: number, count: number): boolean {
 
 /**
  * Fluid, strictly box-contained QR code renderer.
- * Always stays inside its parent border/edges at both gallery thumbnail and full print preview sizes.
+ * Matches the reference golden "Sample QR" pill over softly muted sample modules
+ * and guarantees zero border/edge overflow at any card size.
  */
 export const StyledQrCode: React.FC<StyledQrCodeProps> = ({
   value,
@@ -64,9 +65,10 @@ export const StyledQrCode: React.FC<StyledQrCodeProps> = ({
     }
   }, [value]);
 
-  const quiet = 2;
+  const quiet = 1.5;
   const total = matrix.count + quiet * 2;
   const hasCenterBadge = centerMode !== 'none' && (centerMode === 'icon' || Boolean(logoDataUrl));
+  const moduleOpacity = sampleLabel ? 0.52 : 1;
 
   const svgContent = (
     <svg
@@ -76,72 +78,72 @@ export const StyledQrCode: React.FC<StyledQrCodeProps> = ({
       aria-label="Scannable QR code"
       className="block w-full h-full max-w-full max-h-full"
     >
-      <rect x={0} y={0} width={total} height={total} fill={bgColor} rx={pattern === 'square' ? 0 : 0.8} />
+      <rect x={0} y={0} width={total} height={total} fill={bgColor} rx={pattern === 'square' ? 0 : 0.6} />
 
-      {/* Data modules */}
-      {Array.from({ length: matrix.count }).map((_, r) =>
-        Array.from({ length: matrix.count }).map((__, c) => {
-          const isDark = matrix.data[r * matrix.count + c] === 1;
-          if (!isDark || isFinderModule(r, c, matrix.count)) return null;
+      <g opacity={moduleOpacity}>
+        {Array.from({ length: matrix.count }).map((_, r) =>
+          Array.from({ length: matrix.count }).map((__, c) => {
+            const isDark = matrix.data[r * matrix.count + c] === 1;
+            if (!isDark || isFinderModule(r, c, matrix.count)) return null;
 
-          const mid = matrix.count / 2;
-          if (hasCenterBadge && Math.abs(r + 0.5 - mid) < 3.4 && Math.abs(c + 0.5 - mid) < 3.4) {
-            return null;
-          }
+            const mid = matrix.count / 2;
+            if (hasCenterBadge && Math.abs(r + 0.5 - mid) < 3.4 && Math.abs(c + 0.5 - mid) < 3.4) {
+              return null;
+            }
 
-          const x = c + quiet;
-          const y = r + quiet;
-          if (pattern === 'dots') {
-            return <circle key={`${r}-${c}`} cx={x + 0.5} cy={y + 0.5} r={0.44} fill={inkColor} />;
-          }
-          if (pattern === 'rounded') {
-            return (
-              <rect
-                key={`${r}-${c}`}
-                x={x + 0.06}
-                y={y + 0.06}
-                width={0.88}
-                height={0.88}
-                rx={0.28}
-                fill={inkColor}
-              />
-            );
-          }
-          return <rect key={`${r}-${c}`} x={x} y={y} width={1.02} height={1.02} fill={inkColor} />;
-        }),
-      )}
+            const x = c + quiet;
+            const y = r + quiet;
+            if (pattern === 'dots') {
+              return <circle key={`${r}-${c}`} cx={x + 0.5} cy={y + 0.5} r={0.44} fill={inkColor} />;
+            }
+            if (pattern === 'rounded') {
+              return (
+                <rect
+                  key={`${r}-${c}`}
+                  x={x + 0.06}
+                  y={y + 0.06}
+                  width={0.88}
+                  height={0.88}
+                  rx={0.26}
+                  fill={inkColor}
+                />
+              );
+            }
+            return <rect key={`${r}-${c}`} x={x} y={y} width={1.02} height={1.02} fill={inkColor} />;
+          }),
+        )}
 
-      {/* Finder patterns */}
-      {[
-        [quiet, quiet],
-        [quiet + matrix.count - 7, quiet],
-        [quiet, quiet + matrix.count - 7],
-      ].map(([fx, fy], idx) => (
-        <g key={idx}>
-          <rect
-            x={fx + 0.5}
-            y={fy + 0.5}
-            width={6}
-            height={6}
-            rx={pattern === 'square' ? 0 : 1.4}
-            fill="none"
-            stroke={inkColor}
-            strokeWidth={1}
-          />
-          <rect
-            x={fx + 2}
-            y={fy + 2}
-            width={3}
-            height={3}
-            rx={pattern === 'dots' ? 1.5 : pattern === 'rounded' ? 0.7 : 0}
-            fill={inkColor}
-          />
-        </g>
-      ))}
+        {[
+          [quiet, quiet],
+          [quiet + matrix.count - 7, quiet],
+          [quiet, quiet + matrix.count - 7],
+        ].map(([fx, fy], idx) => (
+          <g key={idx}>
+            <rect
+              x={fx + 0.5}
+              y={fy + 0.5}
+              width={6}
+              height={6}
+              rx={pattern === 'square' ? 0 : 1.3}
+              fill="none"
+              stroke={inkColor}
+              strokeWidth={1}
+            />
+            <rect
+              x={fx + 2}
+              y={fy + 2}
+              width={3}
+              height={3}
+              rx={pattern === 'dots' ? 1.5 : pattern === 'rounded' ? 0.6 : 0}
+              fill={inkColor}
+            />
+          </g>
+        ))}
+      </g>
     </svg>
   );
 
-  const badgeFontSize = Math.max(6, Math.min(10, Math.round(size * 0.075)));
+  const badgeFontSize = Math.max(5.5, Math.min(9.5, Math.round(size * 0.072)));
 
   const innerQr = (
     <div
@@ -170,9 +172,9 @@ export const StyledQrCode: React.FC<StyledQrCodeProps> = ({
         </div>
       )}
       {sampleLabel && (
-        <div className="absolute inset-0 flex items-center justify-center pointer-events-none p-1">
+        <div className="absolute inset-0 flex items-center justify-center pointer-events-none p-0.5">
           <span
-            className="px-1.5 py-[1px] rounded bg-[#FEF0A4] text-[#5C4300] font-bold border border-[#E7C955] shadow-2xs whitespace-nowrap leading-tight"
+            className="px-1.5 py-[1.5px] rounded-full bg-[#F5BE2E] text-[#2B2005] font-bold shadow-2xs whitespace-nowrap leading-none"
             style={{ fontSize: `${badgeFontSize}px` }}
           >
             {sampleLabel}
@@ -185,7 +187,7 @@ export const StyledQrCode: React.FC<StyledQrCodeProps> = ({
   if (frame === 'border') {
     return (
       <div
-        className={`relative w-full h-full aspect-square box-border rounded-[10px] p-[7%] border-[2px] flex items-center justify-center overflow-hidden ${className}`}
+        className={`relative w-full h-full aspect-square box-border rounded-[10px] p-[6.5%] border-[1.75px] flex items-center justify-center overflow-hidden ${className}`}
         style={{ borderColor: frameAccent, backgroundColor: bgColor }}
       >
         {innerQr}
@@ -196,22 +198,22 @@ export const StyledQrCode: React.FC<StyledQrCodeProps> = ({
   if (frame === 'corners') {
     return (
       <div
-        className={`relative w-full h-full aspect-square box-border p-[9%] flex items-center justify-center overflow-hidden ${className}`}
+        className={`relative w-full h-full aspect-square box-border p-[8.5%] flex items-center justify-center overflow-hidden ${className}`}
       >
         <span
-          className="absolute top-[2%] left-[2%] w-[20%] h-[20%] border-t-[2px] border-l-[2px] rounded-tl-[6px] pointer-events-none"
+          className="absolute top-[1.5%] left-[1.5%] w-[20%] h-[20%] border-t-[2px] border-l-[2px] rounded-tl-[6px] pointer-events-none"
           style={{ borderColor: frameAccent }}
         />
         <span
-          className="absolute top-[2%] right-[2%] w-[20%] h-[20%] border-t-[2px] border-r-[2px] rounded-tr-[6px] pointer-events-none"
+          className="absolute top-[1.5%] right-[1.5%] w-[20%] h-[20%] border-t-[2px] border-r-[2px] rounded-tr-[6px] pointer-events-none"
           style={{ borderColor: frameAccent }}
         />
         <span
-          className="absolute bottom-[2%] left-[2%] w-[20%] h-[20%] border-b-[2px] border-l-[2px] rounded-bl-[6px] pointer-events-none"
+          className="absolute bottom-[1.5%] left-[1.5%] w-[20%] h-[20%] border-b-[2px] border-l-[2px] rounded-bl-[6px] pointer-events-none"
           style={{ borderColor: frameAccent }}
         />
         <span
-          className="absolute bottom-[2%] right-[2%] w-[20%] h-[20%] border-b-[2px] border-r-[2px] rounded-br-[6px] pointer-events-none"
+          className="absolute bottom-[1.5%] right-[1.5%] w-[20%] h-[20%] border-b-[2px] border-r-[2px] rounded-br-[6px] pointer-events-none"
           style={{ borderColor: frameAccent }}
         />
         {innerQr}
@@ -223,14 +225,14 @@ export const StyledQrCode: React.FC<StyledQrCodeProps> = ({
     return (
       <div className={`relative w-full h-full flex flex-col items-center justify-center box-border overflow-hidden ${className}`}>
         <div
-          className="relative flex-1 min-h-0 w-full aspect-square box-border rounded-[10px] p-[6%] border-[2px] overflow-hidden flex items-center justify-center"
+          className="relative flex-1 min-h-0 w-full aspect-square box-border rounded-[10px] p-[6%] border-[1.75px] overflow-hidden flex items-center justify-center"
           style={{ borderColor: frameAccent, backgroundColor: bgColor }}
         >
           {innerQr}
         </div>
         <div
-          className="-mt-[8%] px-2 py-[1px] rounded-[4px] text-white font-extrabold tracking-wide uppercase shadow-2xs z-10 whitespace-nowrap leading-tight"
-          style={{ backgroundColor: frameAccent, fontSize: `${Math.max(5.5, badgeFontSize - 0.5)}px` }}
+          className="-mt-[8%] px-2 py-[1px] rounded-full text-white font-extrabold tracking-wide uppercase shadow-2xs z-10 whitespace-nowrap leading-tight"
+          style={{ backgroundColor: frameAccent, fontSize: `${Math.max(5, badgeFontSize - 0.8)}px` }}
         >
           {frameTagText}
         </div>

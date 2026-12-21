@@ -83,13 +83,117 @@ export function getContactItems(brand: BrandDetails, compact: boolean) {
   ].filter(Boolean) as Array<{ icon: React.ReactNode; text: string }>;
 }
 
-/** Strict Google G multi-color mark */
-export const GoogleG: React.FC<{ size?: number; className?: string }> = ({ size = 18, className = '' }) => (
+/** Authentic 4-colour Google G mark */
+export const GoogleG: React.FC<{ size?: number; className?: string }> = ({ size = 16, className = '' }) => (
   <svg width={size} height={size} viewBox="0 0 24 24" className={`shrink-0 ${className}`} aria-hidden="true">
     <path fill="#4285F4" d="M23.745 12.27c0-.7-.06-1.4-.19-2.07H12v4.51h6.6c-.29 1.52-1.14 2.82-2.4 3.68v3.05h3.88c2.27-2.09 3.665-5.17 3.665-9.17Z" />
     <path fill="#34A853" d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.88-3.05c-1.08.72-2.45 1.16-4.05 1.16-3.12 0-5.77-2.11-6.72-4.96H1.29v3.14C3.26 21.3 7.31 24 12 24Z" />
     <path fill="#FBBC05" d="M5.28 14.24c-.24-.72-.38-1.49-.38-2.24s.14-1.52.38-2.24V6.62H1.29C.47 8.24 0 10.06 0 12s.47 3.76 1.29 5.38l3.99-3.14Z" />
     <path fill="#EA4335" d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0 7.31 0 3.26 2.7 1.29 6.62l3.99 3.14c.95-2.85 3.6-4.96 6.72-4.96Z" />
+  </svg>
+);
+
+/** Authentic Instagram rounded-square gradient logo */
+export const InstagramLogo: React.FC<{ size?: number; className?: string }> = ({ size = 16, className = '' }) => (
+  <svg width={size} height={size} viewBox="0 0 24 24" className={`shrink-0 ${className}`} aria-hidden="true">
+    <defs>
+      <linearGradient id="vistaro-ig-grad" x1="0%" y1="100%" x2="100%" y2="0%">
+        <stop offset="0%" stopColor="#FEDA75" />
+        <stop offset="28%" stopColor="#FA7E1E" />
+        <stop offset="56%" stopColor="#D62976" />
+        <stop offset="82%" stopColor="#962FBF" />
+        <stop offset="100%" stopColor="#4F5BD5" />
+      </linearGradient>
+    </defs>
+    <rect width="24" height="24" rx="6.2" fill="url(#vistaro-ig-grad)" />
+    <rect x="4.6" y="4.6" width="14.8" height="14.8" rx="4.4" fill="none" stroke="#FFFFFF" strokeWidth="1.9" />
+    <circle cx="12" cy="12" r="3.5" fill="none" stroke="#FFFFFF" strokeWidth="1.9" />
+    <circle cx="16.4" cy="7.6" r="1.15" fill="#FFFFFF" />
+  </svg>
+);
+
+/** Authentic WhatsApp green circle logo */
+export const WhatsAppLogo: React.FC<{ size?: number; className?: string }> = ({ size = 16, className = '' }) => (
+  <svg width={size} height={size} viewBox="0 0 24 24" className={`shrink-0 ${className}`} aria-hidden="true">
+    <circle cx="12" cy="12" r="12" fill="#25D366" />
+    <path
+      fill="#FFFFFF"
+      d="M17.5 14.3c-.3-.15-1.76-.87-2.03-.97-.27-.1-.47-.15-.67.15s-.77.97-.94 1.17c-.17.2-.35.22-.65.07-.3-.15-1.26-.46-2.4-1.48-.89-.79-1.49-1.77-1.66-2.07-.17-.3-.02-.46.13-.61.13-.13.3-.35.45-.52.15-.17.2-.3.3-.5.1-.2.05-.37-.02-.52-.07-.15-.67-1.62-.92-2.22-.24-.58-.49-.5-.67-.51h-.57c-.2 0-.52.07-.79.37-.27.3-1.04 1.02-1.04 2.48s1.07 2.88 1.22 3.08c.15.2 2.1 3.2 5.08 4.49.71.3 1.26.49 1.69.62.71.23 1.36.2 1.87.12.57-.09 1.76-.72 2.01-1.41.25-.7.25-1.29.17-1.41-.07-.12-.27-.2-.57-.35Z"
+    />
+  </svg>
+);
+
+/** Authentic Google Maps teardrop pin */
+export const MapPinIcon: React.FC<{ size?: number; color?: string; heart?: boolean }> = ({
+  size = 18,
+  color = '#EA4335',
+  heart = false,
+}) => (
+  <svg width={size} height={size} viewBox="0 0 24 24" className="shrink-0">
+    <path
+      fill={color}
+      d="M12 2C7.8 2 4.4 5.4 4.4 9.6c0 5.3 7.6 12.4 7.6 12.4s7.6-7.1 7.6-12.4C19.6 5.4 16.2 2 12 2Z"
+    />
+    {heart ? (
+      <path fill="#FFFFFF" d="M12 12.8s-3-1.9-3-3.7c0-.9.7-1.6 1.6-1.6.6 0 1.1.3 1.4.8.3-.5.8-.8 1.4-.8.9 0 1.6.7 1.6 1.6 0 1.8-3 3.7-3 3.7Z" />
+    ) : (
+      <circle cx="12" cy="9.5" r="3" fill="#FFFFFF" />
+    )}
+  </svg>
+);
+
+/** Dark circular 4-point sparkle badge matching Classic Corners, Counter Card, Velvet Night, Clean White */
+export const SparkleBadge: React.FC<{ size?: number; bg?: string; fg?: string }> = ({
+  size = 16,
+  bg = '#111816',
+  fg = '#FFFFFF',
+}) => (
+  <span
+    className="rounded-full inline-flex items-center justify-center shrink-0"
+    style={{ width: size, height: size, backgroundColor: bg }}
+  >
+    <svg width={size * 0.56} height={size * 0.56} viewBox="0 0 24 24" fill={fg}>
+      <path d="M12 1c0 6.5-4.5 11-11 11 6.5 0 11 4.5 11 11 0-6.5 4.5-11 11-11-6.5 0-11-4.5-11-11Z" />
+    </svg>
+  </span>
+);
+
+/** Orange/amber circular star badge matching Shop Front, Shop Bill, Clean White */
+export const StarCircleBadge: React.FC<{ size?: number; bg?: string }> = ({ size = 14, bg = '#EA580C' }) => (
+  <span
+    className="rounded-full inline-flex items-center justify-center shrink-0"
+    style={{ width: size, height: size, backgroundColor: bg }}
+  >
+    <Star size={size * 0.58} fill="#FFFFFF" color="#FFFFFF" />
+  </span>
+);
+
+/** Standard 5-brand circular row shown on Shop Front, Velvet Night, Clean White */
+export const FiveBrandRow: React.FC<{ size?: number; darkBg?: boolean }> = ({ size = 12, darkBg = false }) => (
+  <div className="flex items-center justify-center gap-1.5">
+    <span className={`rounded-full inline-flex items-center justify-center ${darkBg ? 'bg-white' : ''}`} style={{ width: size, height: size }}>
+      <StarCircleBadge size={darkBg ? size * 0.85 : size} bg={darkBg ? '#111816' : '#EA580C'} />
+    </span>
+    <span className={`rounded-full inline-flex items-center justify-center ${darkBg ? 'bg-white p-[1px]' : ''}`} style={{ width: size, height: size }}>
+      <GoogleG size={darkBg ? size * 0.72 : size * 0.9} />
+    </span>
+    <span className={`rounded-full inline-flex items-center justify-center ${darkBg ? 'bg-white p-[1px]' : ''}`} style={{ width: size, height: size }}>
+      <InstagramLogo size={darkBg ? size * 0.72 : size * 0.9} />
+    </span>
+    <span className={`rounded-full inline-flex items-center justify-center ${darkBg ? 'bg-white p-[1px]' : ''}`} style={{ width: size, height: size }}>
+      <WhatsAppLogo size={darkBg ? size * 0.72 : size * 0.9} />
+    </span>
+    <span className={`rounded-full inline-flex items-center justify-center ${darkBg ? 'bg-white p-[1px]' : ''}`} style={{ width: size, height: size }}>
+      <MapPinIcon size={darkBg ? size * 0.75 : size * 0.92} />
+    </span>
+  </div>
+);
+
+/** Metallic EMV chip SVG for Privilege Card */
+export const EmvChip: React.FC<{ width?: number }> = ({ width = 18 }) => (
+  <svg width={width} height={width * 0.75} viewBox="0 0 28 21" className="shrink-0">
+    <rect x="0.5" y="0.5" width="27" height="20" rx="3.5" fill="#475569" fillOpacity="0.65" stroke="#94A3B8" strokeOpacity="0.7" />
+    <path d="M9 1v19M19 1v19M1 7h8M19 7h8M1 14h8M19 14h8M9 10.5h10" stroke="#CBD5E1" strokeOpacity="0.55" strokeWidth="1" />
   </svg>
 );
 
@@ -204,8 +308,8 @@ export const BrandText: React.FC<{
 
 export const MicroFooter: React.FC<{ compact: boolean; color?: string }> = ({ compact, color = '#94A3B8' }) => (
   <div
-    className={`w-full text-center tracking-wide truncate ${compact ? 'text-[3.5px] mt-0.5' : 'text-[5.5px] mt-1'}`}
-    style={{ color, opacity: 0.75 }}
+    className={`w-full text-center tracking-wide truncate ${compact ? 'text-[3.1px] mt-0.5' : 'text-[5px] mt-1'}`}
+    style={{ color, opacity: 0.72 }}
   >
     Made free with VISTARO · vistaro.app
   </div>
@@ -255,29 +359,30 @@ export const MiniCityMapSvg: React.FC<{ theme?: 'light' | 'pastel'; className?: 
   );
 };
 
-export const MapPinIcon: React.FC<{ size?: number; color?: string; heart?: boolean }> = ({
-  size = 24,
-  color = '#EA4335',
-  heart = false,
-}) => (
-  <svg width={size} height={size} viewBox="0 0 24 24" className="drop-shadow-xs shrink-0">
-    <path
-      fill={color}
-      d="M12 2C7.8 2 4.4 5.4 4.4 9.6c0 5.3 7.6 12.4 7.6 12.4s7.6-7.1 7.6-12.4C19.6 5.4 16.2 2 12 2Z"
-    />
-    {heart ? (
-      <path fill="#FFFFFF" d="M12 12.8s-3-1.9-3-3.7c0-.9.7-1.6 1.6-1.6.6 0 1.1.3 1.4.8.3-.5.8-.8 1.4-.8.9 0 1.6.7 1.6 1.6 0 1.8-3 3.7-3 3.7Z" />
-    ) : (
-      <circle cx="12" cy="9.5" r="3" fill="#FFFFFF" />
-    )}
-  </svg>
-);
-
 export const WifiArcIcon: React.FC<{ size?: number; color?: string }> = ({ size = 28, color = '#1A56DB' }) => (
   <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth="2.3" strokeLinecap="round" className="shrink-0">
     <path d="M2 8.5a15.5 15.5 0 0 1 20 0" />
     <path d="M5.5 12.5a10.5 10.5 0 0 1 13 0" />
     <path d="M9 16.5a5.5 5.5 0 0 1 6 0" />
     <circle cx="12" cy="20" r="1.2" fill={color} stroke="none" />
+  </svg>
+);
+
+export const FloralBotanicalBand: React.FC = () => (
+  <svg viewBox="0 0 200 72" preserveAspectRatio="xMidYMid slice" className="absolute inset-0 w-full h-full pointer-events-none">
+    {/* Left botanical stems */}
+    <path d="M-2 68 Q18 46 28 18" fill="none" stroke="#CC5C82" strokeWidth="1.2" opacity="0.6" />
+    <path d="M12 52 Q2 44 4 36" fill="none" stroke="#CC5C82" strokeWidth="1" opacity="0.55" />
+    <path d="M20 36 Q32 34 36 26" fill="none" stroke="#CC5C82" strokeWidth="1" opacity="0.55" />
+    <ellipse cx="7" cy="34" rx="4" ry="2.2" transform="rotate(-35 7 34)" fill="none" stroke="#CC5C82" strokeWidth="0.9" opacity="0.6" />
+    <ellipse cx="38" cy="24" rx="4.5" ry="2.3" transform="rotate(20 38 24)" fill="none" stroke="#CC5C82" strokeWidth="0.9" opacity="0.6" />
+    <circle cx="29" cy="14" r="3" fill="none" stroke="#CC5C82" strokeWidth="0.9" opacity="0.65" />
+    {/* Right botanical stems */}
+    <path d="M202 68 Q180 44 172 16" fill="none" stroke="#CC5C82" strokeWidth="1.2" opacity="0.6" />
+    <path d="M188 50 Q198 42 195 32" fill="none" stroke="#CC5C82" strokeWidth="1" opacity="0.55" />
+    <path d="M178 36 Q166 34 162 24" fill="none" stroke="#CC5C82" strokeWidth="1" opacity="0.55" />
+    <ellipse cx="192" cy="30" rx="4" ry="2.2" transform="rotate(35 192 30)" fill="none" stroke="#CC5C82" strokeWidth="0.9" opacity="0.6" />
+    <ellipse cx="160" cy="22" rx="4.5" ry="2.3" transform="rotate(-22 160 22)" fill="none" stroke="#CC5C82" strokeWidth="0.9" opacity="0.6" />
+    <circle cx="171" cy="12" r="3" fill="none" stroke="#CC5C82" strokeWidth="0.9" opacity="0.65" />
   </svg>
 );

@@ -1,7 +1,9 @@
-import React, { useMemo, useRef } from 'react';
+import React, { useMemo, useRef, useState } from 'react';
 import {
   ChevronLeft,
   ChevronRight,
+  Search,
+  X,
   Sparkles,
   IndianRupee,
   Star,
@@ -96,6 +98,7 @@ export const StepDesign: React.FC<StepDesignProps> = ({
 }) => {
   const destRailRef = useRef<HTMLDivElement>(null);
   const catRailRef = useRef<HTMLDivElement>(null);
+  const [searchQuery, setSearchQuery] = useState('');
 
   const scrollRail = (ref: React.RefObject<HTMLDivElement | null>, dir: -1 | 1) => {
     ref.current?.scrollBy({ left: dir * 240, behavior: 'smooth' });
@@ -104,25 +107,44 @@ export const StepDesign: React.FC<StepDesignProps> = ({
   const destMeta = DESTINATIONS.find((d) => d.id === state.destination)!;
   const allForDest = useMemo(() => getTemplatesForDestination(state.destination), [state.destination]);
 
+  const normalizedQuery = searchQuery.trim().toLowerCase();
+
+  const matchingQuery = useMemo(() => {
+    if (!normalizedQuery) return allForDest;
+    return allForDest.filter((t) => {
+      const hay = [
+        t.name,
+        t.style,
+        t.description,
+        t.bestForText,
+        t.defaultHeadline,
+        t.categories.join(' '),
+      ]
+        .join(' ')
+        .toLowerCase();
+      return hay.includes(normalizedQuery);
+    });
+  }, [allForDest, normalizedQuery]);
+
   const styleCounts = useMemo(() => {
     const counts: Record<StyleFamily, number> = {
-      all: allForDest.length,
+      all: matchingQuery.length,
       cute: 0,
       premium: 0,
       modern: 0,
       minimal: 0,
       bold: 0,
     };
-    for (const t of allForDest) {
+    for (const t of matchingQuery) {
       counts[t.style]++;
     }
     return counts;
-  }, [allForDest]);
+  }, [matchingQuery]);
 
   const filtered = useMemo(() => {
-    if (state.styleFilter === 'all') return allForDest;
-    return allForDest.filter((t) => t.style === state.styleFilter);
-  }, [allForDest, state.styleFilter]);
+    if (state.styleFilter === 'all') return matchingQuery;
+    return matchingQuery.filter((t) => t.style === state.styleFilter);
+  }, [matchingQuery, state.styleFilter]);
 
   const bestForCategory = useMemo(() => {
     if (state.category === 'all') return filtered;
@@ -274,28 +296,70 @@ export const StepDesign: React.FC<StepDesignProps> = ({
           </span>
         </div>
 
-        <div className="flex flex-wrap items-center gap-1.5">
-          {STYLE_FILTERS.map((sf) => {
-            const isActive = state.styleFilter === sf.id;
-            return (
+        <div className="flex flex-wrap items-center justify-between gap-2.5">
+          <div className="flex flex-wrap items-center gap-1.5">
+            {STYLE_FILTERS.map((sf) => {
+              const isActive = state.styleFilter === sf.id;
+              return (
+                <button
+                  key={sf.id}
+                  type="button"
+                  onClick={() => onSelectStyle(sf.id)}
+                  className={`px-3 py-1 rounded-full text-[12px] font-semibold border transition-colors cursor-pointer tabular-nums ${
+                    isActive
+                      ? 'bg-[#EAF6F1] border-[#00685A] text-[#00685A]'
+                      : 'bg-white border-[#DCE6E0] text-[#394A43] hover:bg-[#F4F9F6]'
+                  }`}
+                >
+                  {sf.label} <span className="opacity-70 font-mono text-[11px] ml-0.5">{styleCounts[sf.id]}</span>
+                </button>
+              );
+            })}
+          </div>
+
+          <div className="relative w-full sm:w-[220px]">
+            <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-[#6B7E76] pointer-events-none" />
+            <input
+              type="text"
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              placeholder="Search templates..."
+              aria-label="Search templates"
+              className="w-full h-8 pl-8 pr-7 rounded-full border border-[#DCE6E0] bg-white text-[12px] text-[#101815] placeholder:text-[#7D8F87] focus:outline-none focus:border-[#00685A] focus:ring-2 focus:ring-[#00685A]/15"
+            />
+            {searchQuery && (
               <button
-                key={sf.id}
                 type="button"
-                onClick={() => onSelectStyle(sf.id)}
-                className={`px-3 py-1 rounded-full text-[12px] font-semibold border transition-colors cursor-pointer tabular-nums ${
-                  isActive
-                    ? 'bg-[#EAF6F1] border-[#00685A] text-[#00685A]'
-                    : 'bg-white border-[#DCE6E0] text-[#394A43] hover:bg-[#F4F9F6]'
-                }`}
+                aria-label="Clear search"
+                onClick={() => setSearchQuery('')}
+                className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[#6B7E76] hover:text-[#101815] cursor-pointer"
               >
-                {sf.label} <span className="opacity-70 font-mono text-[11px] ml-0.5">{styleCounts[sf.id]}</span>
+                <X size={13} />
               </button>
-            );
-          })}
+            )}
+          </div>
         </div>
       </div>
 
       {/* D. Template Gallery Grids */}
+      {filtered.length === 0 && (
+        <div className="rounded-2xl border border-dashed border-[#CBD8D1] bg-[#F8FBF9] p-8 text-center flex flex-col items-center gap-2">
+          <p className="text-[13.5px] font-semibold text-[#1E2E28]">No designs match your search</p>
+          <p className="text-[12px] text-[#5C6E67]">
+            Try another keyword, style, or clear your filter to see all {allForDest.length} {destMeta.shortLabel} designs.
+          </p>
+          <button
+            type="button"
+            onClick={() => {
+              setSearchQuery('');
+              onSelectStyle('all');
+            }}
+            className="mt-1 px-3.5 py-1.5 rounded-full bg-[#00685A] text-white text-[12px] font-semibold hover:bg-[#005549] cursor-pointer"
+          >
+            Clear filters
+          </button>
+        </div>
+      )}
       {bestForCategory.length > 0 && (
         <div className="flex flex-col gap-3">
           {state.category !== 'all' && (
@@ -373,13 +437,14 @@ const TemplateCard: React.FC<TemplateCardProps> = ({
           : 'border-[#E0E8E3] bg-white hover:border-[#00685A]/50 hover:shadow-sm'
       }`}
     >
-      <div className="relative w-full aspect-[2/3] rounded-xl overflow-hidden bg-[#F1F5F3] border border-[#E5ECE8]">
+      <div className="relative w-full aspect-[2/3] rounded-xl overflow-hidden bg-[#EEF2F0] p-2.5 flex items-center justify-center">
         {template.madeForPrimary && (
-          <span className="absolute top-1.5 left-1.5 z-10 px-1.5 py-0.5 rounded bg-[#101815]/90 text-white text-[9px] font-semibold tracking-tight leading-none">
+          <span className="absolute top-1.5 left-1.5 z-20 px-2 py-0.5 rounded-full bg-[#222826] text-white text-[9.5px] font-semibold tracking-tight leading-none shadow-xs">
             Made for this QR
           </span>
         )}
-        <StandPreviewCard
+        <div className="w-full h-full shadow-[0_3px_12px_rgba(16,24,21,0.08)] overflow-hidden rounded-[2px] bg-white">
+          <StandPreviewCard
           template={template}
           theme={previewTheme}
           destination={state.destination}
@@ -398,6 +463,7 @@ const TemplateCard: React.FC<TemplateCardProps> = ({
           qrFrame="auto"
           compact
         />
+        </div>
       </div>
 
       <div className="flex flex-col gap-0.5 px-0.5">
