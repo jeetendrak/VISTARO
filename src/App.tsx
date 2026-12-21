@@ -51,7 +51,7 @@ const COUNTER_STEP_ORDER: CounterStepId[] = ['design', 'brand', 'details', 'look
 const PARCEL_STEP_ORDER: ParcelStepId[] = ['size', 'design', 'text', 'offer', 'print'];
 
 function createDefaultCounterState(): CounterStandState {
-  const initialTemplate = getTemplateById('smart-phone-preview');
+  const initialTemplate = getTemplateById('smart-stamp-card');
   return {
     destination: 'smart',
     category: 'all',

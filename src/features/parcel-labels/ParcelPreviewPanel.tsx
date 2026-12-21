@@ -87,8 +87,8 @@ export const ParcelPreviewPanel: React.FC<ParcelPreviewPanelProps> = ({
 
     if (!showText) {
       return (
-        <div className="w-full h-full bg-white flex flex-col items-center justify-center p-2 text-center relative">
-          <div style={{ width: qrPx, height: qrPx }}>
+        <div className={`w-full h-full bg-white flex flex-col items-center justify-center ${mini ? 'p-0.5' : 'p-2'} text-center relative overflow-hidden`}>
+          <div className="aspect-square flex items-center justify-center max-w-full max-h-full overflow-hidden" style={{ height: mini ? '82%' : '68%' }}>
             <StyledQrCode
               value={sampleUrl}
               size={qrPx}
@@ -144,7 +144,7 @@ export const ParcelPreviewPanel: React.FC<ParcelPreviewPanelProps> = ({
             )}
           </div>
 
-          <div style={{ width: qrPx, height: qrPx }}>
+          <div className="aspect-square flex items-center justify-center max-w-full overflow-hidden my-auto" style={{ width: mini ? '62%' : '64%' }}>
             <StyledQrCode
               value={sampleUrl}
               size={qrPx}
@@ -182,8 +182,8 @@ export const ParcelPreviewPanel: React.FC<ParcelPreviewPanelProps> = ({
 
     // Horizontal label layout (matches 99×57mm / 63.5×38mm / 4×2in / custom)
     return (
-      <div className={`w-full h-full bg-white flex items-center ${mini ? 'p-1 gap-1' : 'p-3 gap-3'} relative`}>
-        <div style={{ width: qrPx, height: qrPx }} className="shrink-0">
+      <div className={`w-full h-full bg-white flex items-center ${mini ? 'p-0.5 gap-0.5' : 'p-2.5 gap-2.5'} relative overflow-hidden`}>
+        <div className="aspect-square h-full max-h-[88%] max-w-[44%] shrink-0 flex items-center justify-center overflow-hidden">
           <StyledQrCode
             value={sampleUrl}
             size={qrPx}
