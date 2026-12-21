@@ -19,6 +19,7 @@ import {
   DestinationType,
   QrCenterMode,
   QrFrameMode,
+  QrInkMode,
   QrPattern,
   StandTemplate,
   StandTheme,
@@ -28,6 +29,7 @@ import { StyledQrCode } from '../qr/StyledQrCode';
 export interface RendererCtx {
   template: StandTemplate;
   theme: StandTheme;
+  isDefaultTheme: boolean;
   destination: DestinationType;
   qrPayload: string;
   isSample: boolean;
@@ -38,8 +40,14 @@ export interface RendererCtx {
   subtext: string;
   footer: string;
   labelText: string;
+  hasCustomHeadline: boolean;
+  hasCustomSubtext: boolean;
+  hasCustomFooter: boolean;
+  hasCustomLabel: boolean;
   qrPattern: QrPattern;
   qrCenter: QrCenterMode;
+  qrInkMode: QrInkMode;
+  qrFrame: QrFrameMode;
   qrInk: string;
   effectiveFrame: QrFrameMode;
   compact: boolean;
@@ -53,6 +61,71 @@ export interface RendererCtx {
   contacts: Array<{ icon: React.ReactNode; text: string }>;
   samplePill: string | null;
 }
+
+/** Pick theme accent override only when user explicitly changed Stand colours from template default */
+export function tAccent(ctx: RendererCtx, defaultColor: string): string {
+  return ctx.isDefaultTheme ? defaultColor : ctx.theme.accent;
+}
+
+export function tBg(ctx: RendererCtx, defaultColor: string): string {
+  return ctx.isDefaultTheme ? defaultColor : ctx.theme.bg;
+}
+
+export function tSurface(ctx: RendererCtx, defaultColor: string): string {
+  return ctx.isDefaultTheme ? defaultColor : ctx.theme.surface;
+}
+
+export function tSoft(ctx: RendererCtx, defaultColor: string): string {
+  return ctx.isDefaultTheme ? defaultColor : ctx.theme.accentSoft;
+}
+
+export function tInk(ctx: RendererCtx, defaultColor: string): string {
+  return ctx.isDefaultTheme ? defaultColor : ctx.theme.ink;
+}
+
+export function tQrInk(ctx: RendererCtx, defaultColor: string): string {
+  if (ctx.qrInkMode !== 'auto') return ctx.qrInk;
+  return ctx.isDefaultTheme ? defaultColor : ctx.theme.qrInk;
+}
+
+export function tBandText(ctx: RendererCtx, defaultColor = '#FFFFFF'): string {
+  if (ctx.isDefaultTheme) return defaultColor;
+  return ctx.theme.isDark ? '#111816' : '#FFFFFF';
+}
+
+export function pickHeadline(ctx: RendererCtx, defaultNode: React.ReactNode): React.ReactNode {
+  return ctx.hasCustomHeadline ? ctx.headline : defaultNode;
+}
+
+export function pickSubtext(ctx: RendererCtx, defaultNode: React.ReactNode): React.ReactNode {
+  return ctx.hasCustomSubtext ? ctx.subtext : defaultNode;
+}
+
+export function pickFooter(ctx: RendererCtx, defaultNode: React.ReactNode): React.ReactNode {
+  return ctx.hasCustomFooter ? ctx.footer : defaultNode;
+}
+
+export function pickLabel(ctx: RendererCtx, defaultLabel: string): string {
+  return ctx.hasCustomLabel ? ctx.labelText : defaultLabel;
+}
+
+/** Inline logo image when uploaded, falling back to a short badge label */
+export const LogoOrText: React.FC<{
+  ctx: RendererCtx;
+  fallback?: string;
+  imgClassName?: string;
+  fallbackClassName?: string;
+}> = ({
+  ctx,
+  fallback = 'Logo',
+  imgClassName = 'w-full h-full object-contain p-0.5',
+  fallbackClassName = '',
+}) => {
+  if (ctx.brand.logoDataUrl) {
+    return <img src={ctx.brand.logoDataUrl} alt={ctx.businessName} className={imgClassName} />;
+  }
+  return <span className={fallbackClassName}>{fallback}</span>;
+};
 
 export function getDestIcon(dest: DestinationType, size = 14) {
   switch (dest) {
@@ -254,31 +327,47 @@ export const QrBox: React.FC<{
   ink,
   accent,
   bg = '#FFFFFF',
-  pattern,
   className = '',
   tagText,
   rounded = 'rounded-[4px]',
-}) => (
-  <div
-    className={`aspect-square shrink-0 mx-auto box-border overflow-hidden flex items-center justify-center ${rounded} ${className}`}
-    style={{ width: `${widthPct}%`, maxWidth: '100%' }}
-  >
-    <StyledQrCode
-      value={ctx.qrPayload}
-      size={ctx.compact ? 84 : 140}
-      inkColor={ink ?? ctx.qrInk}
-      bgColor={bg}
-      pattern={pattern ?? ctx.qrPattern}
-      centerMode={ctx.qrCenter}
-      logoDataUrl={ctx.brand.logoDataUrl}
-      centerGlyph={getDestIcon(ctx.destination, ctx.compact ? 9 : 14)}
-      frame={frame ?? ctx.effectiveFrame}
-      frameAccent={accent ?? ctx.theme.accent}
-      frameTagText={tagText ?? (ctx.labelText || 'SCAN ME')}
-      sampleLabel={ctx.samplePill}
-    />
-  </div>
-);
+}) => {
+  const resolvedFrame: QrFrameMode =
+    ctx.qrFrame !== 'auto' ? ctx.qrFrame : (frame ?? ctx.effectiveFrame);
+  const resolvedInk =
+    ctx.qrInkMode !== 'auto'
+      ? ctx.qrInk
+      : ctx.isDefaultTheme
+        ? (ink ?? ctx.qrInk)
+        : ctx.qrInk;
+  const resolvedAccent = ctx.isDefaultTheme
+    ? (accent ?? ctx.theme.accent)
+    : ctx.theme.accent;
+  const resolvedTagText = ctx.hasCustomLabel
+    ? (ctx.labelText || 'SCAN ME')
+    : (tagText ?? (ctx.labelText || 'SCAN ME'));
+
+  return (
+    <div
+      className={`aspect-square shrink-0 mx-auto box-border overflow-hidden flex items-center justify-center ${rounded} ${className}`}
+      style={{ width: `${widthPct}%`, maxWidth: '100%' }}
+    >
+      <StyledQrCode
+        value={ctx.qrPayload}
+        size={ctx.compact ? 84 : 140}
+        inkColor={resolvedInk}
+        bgColor={bg}
+        pattern={ctx.qrPattern}
+        centerMode={ctx.qrCenter}
+        logoDataUrl={ctx.brand.logoDataUrl}
+        centerGlyph={getDestIcon(ctx.destination, ctx.compact ? 9 : 14)}
+        frame={resolvedFrame}
+        frameAccent={resolvedAccent}
+        frameTagText={resolvedTagText}
+        sampleLabel={ctx.samplePill}
+      />
+    </div>
+  );
+};
 
 export const BrandText: React.FC<{
   ctx: RendererCtx;

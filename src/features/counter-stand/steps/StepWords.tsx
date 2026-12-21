@@ -101,7 +101,18 @@ export const StepWords: React.FC<StepWordsProps> = ({
         </label>
 
         <label className="flex flex-col gap-1.5">
-          <span className="text-[12.5px] font-semibold text-[#1E2E28]">Subtext / instruction</span>
+          <div className="flex items-center justify-between">
+            <span className="text-[12.5px] font-semibold text-[#1E2E28]">Subtext / instruction</span>
+            {state.subtext !== template.defaultSubtext && (
+              <button
+                type="button"
+                onClick={() => onUpdate({ subtext: template.defaultSubtext })}
+                className="text-[11px] font-semibold text-[#00685A] hover:underline cursor-pointer"
+              >
+                Reset
+              </button>
+            )}
+          </div>
           <input
             type="text"
             maxLength={220}
@@ -113,7 +124,18 @@ export const StepWords: React.FC<StepWordsProps> = ({
         </label>
 
         <label className="flex flex-col gap-1.5">
-          <span className="text-[12.5px] font-semibold text-[#1E2E28]">Footer line</span>
+          <div className="flex items-center justify-between">
+            <span className="text-[12.5px] font-semibold text-[#1E2E28]">Footer line</span>
+            {template.supports.footer && state.footer !== template.defaultFooter && (
+              <button
+                type="button"
+                onClick={() => onUpdate({ footer: template.defaultFooter })}
+                className="text-[11px] font-semibold text-[#00685A] hover:underline cursor-pointer"
+              >
+                Reset
+              </button>
+            )}
+          </div>
           <input
             type="text"
             maxLength={140}
@@ -129,7 +151,18 @@ export const StepWords: React.FC<StepWordsProps> = ({
         </label>
 
         <label className="flex flex-col gap-1.5 max-w-xs">
-          <span className="text-[12.5px] font-semibold text-[#1E2E28]">Label · {destLabel}</span>
+          <div className="flex items-center justify-between">
+            <span className="text-[12.5px] font-semibold text-[#1E2E28]">Label · {destLabel}</span>
+            {state.labelText !== template.defaultLabel && (
+              <button
+                type="button"
+                onClick={() => onUpdate({ labelText: template.defaultLabel })}
+                className="text-[11px] font-semibold text-[#00685A] hover:underline cursor-pointer"
+              >
+                Reset
+              </button>
+            )}
+          </div>
           <input
             type="text"
             maxLength={40}

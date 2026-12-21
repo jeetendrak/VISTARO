@@ -52,19 +52,27 @@ export function handleFirestoreError(
   throw new Error(JSON.stringify(errInfo));
 }
 
-export function getFriendlyAuthError(error: unknown): string {
+export function isUnauthorizedDomainError(error: unknown): boolean {
+  const code = (error as { code?: string } | null)?.code || '';
   const msg = error instanceof Error ? error.message : String(error);
-  if (msg.includes('popup-closed-by-user') || msg.includes('cancelled-popup-request')) {
+  return code === 'auth/unauthorized-domain' || msg.includes('unauthorized-domain');
+}
+
+export function getFriendlyAuthError(error: unknown): string {
+  const code = (error as { code?: string } | null)?.code || '';
+  const msg = error instanceof Error ? error.message : String(error);
+  if (code === 'auth/popup-closed-by-user' || code === 'auth/cancelled-popup-request' || msg.includes('popup-closed-by-user') || msg.includes('cancelled-popup-request')) {
     return 'Sign-in was cancelled. You can continue working locally or try again.';
   }
-  if (msg.includes('popup-blocked')) {
+  if (code === 'auth/popup-blocked' || msg.includes('popup-blocked')) {
     return 'Popup was blocked by your browser. Please allow popups for this site and try again.';
   }
-  if (msg.includes('network-request-failed')) {
+  if (code === 'auth/network-request-failed' || msg.includes('network-request-failed')) {
     return 'Network error while signing in. Please check your connection.';
   }
-  if (msg.includes('unauthorized-domain')) {
-    return 'This preview domain is not yet authorized in Firebase Auth → Settings → Authorized domains.';
+  if (isUnauthorizedDomainError(error)) {
+    const host = typeof window !== 'undefined' ? window.location.hostname : 'this domain';
+    return `Domain "${host}" is not authorized yet in Firebase Auth → Settings → Authorized domains.`;
   }
   return 'Could not complete sign-in right now. Please try again.';
 }

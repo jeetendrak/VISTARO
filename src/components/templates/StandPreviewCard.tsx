@@ -66,9 +66,16 @@ export const StandPreviewCard: React.FC<StandPreviewCardProps> = ({
           : 'none'
       : qrFrame;
 
+  const isDefaultTheme = theme.id === template.defaultThemeId;
+  const hasCustomHeadline = headline !== template.defaultHeadline;
+  const hasCustomSubtext = subtext !== template.defaultSubtext;
+  const hasCustomFooter = footer !== template.defaultFooter;
+  const hasCustomLabel = labelText !== template.defaultLabel;
+
   const ctx: RendererCtx = {
     template,
     theme,
+    isDefaultTheme,
     destination,
     qrPayload,
     isSample,
@@ -79,8 +86,14 @@ export const StandPreviewCard: React.FC<StandPreviewCardProps> = ({
     subtext,
     footer,
     labelText,
+    hasCustomHeadline,
+    hasCustomSubtext,
+    hasCustomFooter,
+    hasCustomLabel,
     qrPattern,
     qrCenter,
+    qrInkMode,
+    qrFrame,
     qrInk: resolveQrInk(theme, qrInkMode),
     effectiveFrame,
     compact,
@@ -102,9 +115,33 @@ export const StandPreviewCard: React.FC<StandPreviewCardProps> = ({
     renderChatWifiWeb(ctx) ||
     renderUniversalTemplate(ctx);
 
+  const showFloatingNfc =
+    !compact &&
+    template.supports.nfc &&
+    blocks.showNfc &&
+    template.id !== 'uni-counter-card';
+
   return (
     <div className="w-full h-full overflow-hidden box-border relative">
       {rendered}
+      {showFloatingNfc && (
+        <div
+          className="absolute top-2 right-2 z-30 inline-flex items-center gap-1 rounded-full px-1.5 py-0.5 border shadow-2xs pointer-events-none"
+          style={{
+            backgroundColor: theme.isDark ? 'rgba(20,27,41,0.82)' : 'rgba(255,255,255,0.9)',
+            borderColor: theme.isDark ? 'rgba(255,255,255,0.22)' : 'rgba(16,24,21,0.12)',
+            color: theme.isDark ? '#F8F4E8' : '#101815',
+          }}
+          title="NFC tap mark enabled"
+        >
+          <svg width="9" height="9" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round">
+            <path d="M8.5 14.5A5 5 0 0 1 8.5 9.5" />
+            <path d="M12 17a9 9 0 0 1 0-10" />
+            <path d="M15.5 19.5a13 13 0 0 1 0-15" />
+          </svg>
+          <span className="text-[6.5px] font-bold tracking-wider uppercase leading-none">NFC</span>
+        </div>
+      )}
     </div>
   );
 };

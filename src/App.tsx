@@ -5,7 +5,7 @@
 
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import type { User } from 'firebase/auth';
-import { CheckCircle2, AlertTriangle, X } from 'lucide-react';
+import { CheckCircle2, AlertTriangle, Copy, ExternalLink, X } from 'lucide-react';
 import {
   AppMode,
   BrandDetails,
@@ -23,9 +23,9 @@ import { PARCEL_SIZES, DESTINATIONS } from './data/destinations';
 import { getTemplateById, getTemplatesForDestination } from './data/templates';
 import { getThemeById } from './data/themes';
 import { buildQrValidation } from './lib/qrPayload';
-import { testFirestoreConnection } from './firebase/client';
+import { FIREBASE_PROJECT_ID, testFirestoreConnection } from './firebase/client';
 import { signInWithGoogle, signOutUser, subscribeToAuth } from './firebase/auth';
-import { getFriendlyAuthError } from './firebase/errors';
+import { getFriendlyAuthError, isUnauthorizedDomainError } from './firebase/errors';
 import { getShopIdForUser, saveShopAndPublicHub } from './firebase/services';
 import { AppShell } from './components/layout/AppShell';
 import { CounterPreviewPanel } from './features/counter-stand/CounterPreviewPanel';
@@ -235,16 +235,20 @@ function VistaroApp() {
   const [publishedShopId, setPublishedShopId] = useState<string | null>(null);
   const [saveStatus, setSaveStatus] = useState<'idle' | 'saving' | 'saved' | 'local'>('local');
   const [recentBatch, setRecentBatch] = useState<LabelBatchRecord | null>(null);
-  const [toast, setToast] = useState<string | null>(null);
+  const [toast, setToast] = useState<{ message: string; variant: 'success' | 'error' } | null>(null);
   const [showResetModal, setShowResetModal] = useState(false);
+  const [unauthorizedHost, setUnauthorizedHost] = useState<string | null>(null);
 
-  const showToast = useCallback((msg: string) => {
-    setToast(msg);
+  const showToast = useCallback((msg: string, variant?: 'success' | 'error') => {
+    const looksLikeError =
+      variant === 'error' ||
+      /could not|failed|error|not authorized|blocked|cancelled/i.test(msg);
+    setToast({ message: msg, variant: variant ?? (looksLikeError ? 'error' : 'success') });
   }, []);
 
   useEffect(() => {
     if (!toast) return;
-    const t = window.setTimeout(() => setToast(null), 4000);
+    const t = window.setTimeout(() => setToast(null), toast.variant === 'error' ? 6000 : 4000);
     return () => window.clearTimeout(t);
   }, [toast]);
 
@@ -331,10 +335,14 @@ function VistaroApp() {
     setAuthLoading(true);
     try {
       const signedIn = await signInWithGoogle();
+      setUnauthorizedHost(null);
       setPublishedShopId(getShopIdForUser(signedIn));
-      showToast(`Signed in as ${signedIn.displayName || signedIn.email}.`);
+      showToast(`Signed in as ${signedIn.displayName || signedIn.email}.`, 'success');
     } catch (err) {
-      showToast(getFriendlyAuthError(err));
+      if (isUnauthorizedDomainError(err) && typeof window !== 'undefined') {
+        setUnauthorizedHost(window.location.hostname);
+      }
+      showToast(getFriendlyAuthError(err), 'error');
     } finally {
       setAuthLoading(false);
     }
@@ -489,7 +497,16 @@ function VistaroApp() {
           onSignIn={handleSignIn}
           onBackHome={() => navigate('/parcel')}
         />
-        <ToastBanner message={toast} onClose={() => setToast(null)} />
+        <UnauthorizedDomainModal
+          host={unauthorizedHost}
+          projectId={FIREBASE_PROJECT_ID}
+          onClose={() => setUnauthorizedHost(null)}
+          onCopy={(h) => {
+            void navigator.clipboard?.writeText(h);
+            showToast('Copied domain to clipboard.', 'success');
+          }}
+        />
+        <ToastBanner toast={toast} onClose={() => setToast(null)} />
       </>
     );
   }
@@ -502,7 +519,7 @@ function VistaroApp() {
           shopId={route.shopId}
           onBackHome={() => navigate('/')}
         />
-        <ToastBanner message={toast} onClose={() => setToast(null)} />
+        <ToastBanner toast={toast} onClose={() => setToast(null)} />
       </>
     );
   }
@@ -670,18 +687,100 @@ function VistaroApp() {
         </div>
       )}
 
-      <ToastBanner message={toast} onClose={() => setToast(null)} />
+      <UnauthorizedDomainModal
+        host={unauthorizedHost}
+        projectId={FIREBASE_PROJECT_ID}
+        onClose={() => setUnauthorizedHost(null)}
+        onCopy={(h) => {
+          void navigator.clipboard?.writeText(h);
+          showToast('Copied domain to clipboard.', 'success');
+        }}
+      />
+
+      <ToastBanner toast={toast} onClose={() => setToast(null)} />
     </>
   );
 }
 
-const ToastBanner: React.FC<{ message: string | null; onClose: () => void }> = ({ message, onClose }) => {
-  if (!message) return null;
+const UnauthorizedDomainModal: React.FC<{
+  host: string | null;
+  projectId: string;
+  onClose: () => void;
+  onCopy: (host: string) => void;
+}> = ({ host, projectId, onClose, onCopy }) => {
+  if (!host) return null;
+  return (
+    <div className="fixed inset-0 z-50 bg-[#101815]/45 backdrop-blur-[2px] flex items-center justify-center p-4">
+      <div className="bg-white rounded-[22px] max-w-md w-full p-6 shadow-xl border border-[#DCE6E0]">
+        <div className="flex items-start justify-between gap-3">
+          <div className="flex items-center gap-2.5 text-[#B45309]">
+            <AlertTriangle size={20} className="shrink-0" />
+            <h3 className="text-[17px] font-bold text-[#101815]">Authorize this domain for Google Sign-In</h3>
+          </div>
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="Close"
+            className="text-[#5C6E67] hover:text-[#101815] cursor-pointer"
+          >
+            <X size={16} />
+          </button>
+        </div>
+        <p className="text-[13px] text-[#5C6E67] mt-2.5 leading-relaxed">
+          Firebase project <strong className="text-[#101815]">{projectId}</strong> has not allowed this app domain yet. Add it under{' '}
+          <strong className="text-[#101815]">Authentication → Settings → Authorized domains</strong>, then try signing in again.
+        </p>
+        <div className="mt-3.5 flex items-center gap-2 rounded-xl border border-[#DCE6E0] bg-[#F7FBF9] px-3 py-2">
+          <code className="text-[11.5px] font-mono text-[#101815] break-all flex-1">{host}</code>
+          <button
+            type="button"
+            onClick={() => onCopy(host)}
+            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[#00685A] text-white text-[11.5px] font-semibold hover:bg-[#005549] shrink-0 cursor-pointer"
+          >
+            <Copy size={12} /> Copy
+          </button>
+        </div>
+        <div className="flex items-center justify-end gap-2 mt-5">
+          <button
+            type="button"
+            onClick={onClose}
+            className="px-4 py-2 rounded-full border border-[#DCE6E0] text-[13px] font-semibold text-[#1E2E28] hover:bg-[#F7FBF9] cursor-pointer"
+          >
+            Close
+          </button>
+          <a
+            href={`https://console.firebase.google.com/project/${projectId}/authentication/settings`}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-[#00685A] hover:bg-[#005549] text-white text-[13px] font-semibold"
+          >
+            Open Firebase Settings <ExternalLink size={13} />
+          </a>
+        </div>
+      </div>
+    </div>
+  );
+};
+
+const ToastBanner: React.FC<{
+  toast: { message: string; variant: 'success' | 'error' } | null;
+  onClose: () => void;
+}> = ({ toast, onClose }) => {
+  if (!toast) return null;
+  const isError = toast.variant === 'error';
   return (
     <div className="fixed top-4 right-4 z-50 max-w-sm animate-in fade-in slide-in-from-top-2 duration-200">
-      <div className="bg-[#101815] text-white rounded-2xl px-4 py-3 shadow-lg flex items-center gap-2.5 text-[13px] font-medium">
-        <CheckCircle2 size={16} className="text-[#45D1AE] shrink-0" />
-        <span className="leading-snug flex-1">{message}</span>
+      <div
+        className={`rounded-2xl px-4 py-3 shadow-lg flex items-center gap-2.5 text-[13px] font-medium ${
+          isError ? 'bg-[#2A1715] text-white border border-[#F97316]/40' : 'bg-[#101815] text-white'
+        }`}
+      >
+        {isError ? (
+          <AlertTriangle size={16} className="text-[#FBBF24] shrink-0" />
+        ) : (
+          <CheckCircle2 size={16} className="text-[#45D1AE] shrink-0" />
+        )}
+        <span className="leading-snug flex-1">{toast.message}</span>
         <button
           type="button"
           onClick={onClose}
