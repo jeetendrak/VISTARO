@@ -1,4 +1,4 @@
-export type AppMode = 'counter' | 'parcel';
+export type AppMode = 'counter' | 'parcel' | 'library';
 
 export type CounterStepId = 'design' | 'brand' | 'details' | 'look' | 'words' | 'print';
 export type ParcelStepId = 'size' | 'design' | 'text' | 'offer' | 'print';
@@ -295,10 +295,27 @@ export interface PublicShopDoc {
   themeHex?: string;
   instagram?: string;
   whatsapp?: string;
+  phone?: string;
+  email?: string;
+  facebook?: string;
+  address?: string;
   website?: string;
   googleReviewUrl?: string;
   googleMapsUrl?: string;
   stampEnabled?: boolean;
   stampGoal?: number;
   stampRewardText?: string;
+}
+
+export interface SavedQrRecord {
+  id: string;
+  title: string;
+  destination: DestinationType;
+  templateId: string;
+  themeId: string;
+  shopId?: string;
+  publicUrl?: string;
+  source: 'cloud' | 'local';
+  updatedAtMs: number;
+  state: CounterStandState;
 }

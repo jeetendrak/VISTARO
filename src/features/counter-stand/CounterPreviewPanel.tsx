@@ -12,6 +12,8 @@ import {
   ArrowLeft,
   ArrowRight,
   RotateCcw,
+  BookmarkPlus,
+  BookmarkCheck,
 } from 'lucide-react';
 import {
   CounterStandState,
@@ -34,6 +36,10 @@ interface CounterPreviewPanelProps {
   template: StandTemplate;
   theme: StandTheme;
   qrValidation: QrValidationResult;
+  activeSavedQrId?: string | null;
+  activeSavedQrTitle?: string | null;
+  savingQr?: boolean;
+  onSaveQr: (saveAsNew?: boolean) => Promise<void>;
   onUpdate: (patch: Partial<CounterStandState>) => void;
   onGoToStep: (step: 'brand' | 'details') => void;
   onToast: (msg: string) => void;
@@ -61,6 +67,10 @@ export const CounterPreviewPanel: React.FC<CounterPreviewPanelProps> = ({
   template,
   theme,
   qrValidation,
+  activeSavedQrId = null,
+  activeSavedQrTitle = null,
+  savingQr = false,
+  onSaveQr,
   onUpdate,
   onGoToStep,
   onToast,
@@ -487,6 +497,37 @@ export const CounterPreviewPanel: React.FC<CounterPreviewPanelProps> = ({
               {exporting === 'png' ? <Loader2 size={13} className="animate-spin" /> : <ImageIcon size={13} />}
               <span>PNG 300 DPI</span>
             </button>
+          </div>
+
+          <div className="pt-1 border-t border-[#EDF3EF] flex flex-col gap-1.5">
+            <button
+              type="button"
+              disabled={savingQr}
+              onClick={() => void onSaveQr(false)}
+              className="w-full py-2 px-3 rounded-xl border border-[#00685A]/30 bg-[#EAF6F1] hover:bg-[#DCF0E7] text-[#00685A] text-[12px] font-semibold flex items-center justify-center gap-1.5 transition-colors cursor-pointer disabled:opacity-60"
+            >
+              {savingQr ? (
+                <Loader2 size={13} className="animate-spin" />
+              ) : activeSavedQrId ? (
+                <BookmarkCheck size={13} />
+              ) : (
+                <BookmarkPlus size={13} />
+              )}
+              <span>{activeSavedQrId ? 'Update saved QR' : 'Save to My QRs'}</span>
+            </button>
+            {activeSavedQrId && (
+              <div className="flex items-center justify-between gap-2 px-1 text-[10.5px] text-[#5C6E67]">
+                <span className="truncate">Editing: {activeSavedQrTitle || 'Saved QR'}</span>
+                <button
+                  type="button"
+                  disabled={savingQr}
+                  onClick={() => void onSaveQr(true)}
+                  className="font-semibold text-[#00685A] hover:underline shrink-0 cursor-pointer"
+                >
+                  Save as new
+                </button>
+              </div>
+            )}
           </div>
         </div>
       </div>

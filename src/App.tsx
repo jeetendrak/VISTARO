@@ -17,6 +17,7 @@ import {
   LabelBatchRecord,
   ParcelState,
   ParcelStepId,
+  SavedQrRecord,
   StandTemplate,
 } from './types/vistaro';
 import { PARCEL_SIZES, DESTINATIONS } from './data/destinations';
@@ -26,7 +27,13 @@ import { buildQrValidation } from './lib/qrPayload';
 import { FIREBASE_PROJECT_ID, testFirestoreConnection } from './firebase/client';
 import { signInWithGoogle, signOutUser, subscribeToAuth } from './firebase/auth';
 import { getFriendlyAuthError, isUnauthorizedDomainError } from './firebase/errors';
-import { getShopIdForUser, saveShopAndPublicHub } from './firebase/services';
+import {
+  deleteCounterProject,
+  getShopIdForUser,
+  listCounterProjects,
+  saveCounterProject,
+  saveShopAndPublicHub,
+} from './firebase/services';
 import { AppShell } from './components/layout/AppShell';
 import { CounterPreviewPanel } from './features/counter-stand/CounterPreviewPanel';
 import { StepDesign } from './features/counter-stand/steps/StepDesign';
@@ -41,11 +48,13 @@ import { ParcelStepDesign } from './features/parcel-labels/steps/ParcelStepDesig
 import { ParcelStepText } from './features/parcel-labels/steps/ParcelStepText';
 import { ParcelStepOffer } from './features/parcel-labels/steps/ParcelStepOffer';
 import { ParcelStepPrint } from './features/parcel-labels/steps/ParcelStepPrint';
+import { MyQrsPage } from './features/library/MyQrsPage';
 import { RedemptionPage } from './features/redemption/RedemptionPage';
 import { PublicShopPage } from './features/smart-hub/PublicShopPage';
 
 const COUNTER_STORAGE_KEY = 'vistaro_counter_draft_v1';
 const PARCEL_STORAGE_KEY = 'vistaro_parcel_draft_v1';
+const SAVED_QRS_STORAGE_KEY = 'vistaro_saved_qrs_v1';
 
 const COUNTER_STEP_ORDER: CounterStepId[] = ['design', 'brand', 'details', 'look', 'words', 'print'];
 const PARCEL_STEP_ORDER: ParcelStepId[] = ['size', 'design', 'text', 'offer', 'print'];
@@ -205,6 +214,9 @@ function parseRoute(pathname: string):
   if (clean === '/parcel') {
     return { type: 'builder', mode: 'parcel' };
   }
+  if (clean === '/my-qrs') {
+    return { type: 'builder', mode: 'library' };
+  }
   return { type: 'builder', mode: 'counter' };
 }
 
@@ -240,6 +252,47 @@ function VistaroApp() {
   const [toast, setToast] = useState<{ message: string; variant: 'success' | 'error' } | null>(null);
   const [showResetModal, setShowResetModal] = useState(false);
   const [unauthorizedHost, setUnauthorizedHost] = useState<string | null>(null);
+  const [localSavedQrs, setLocalSavedQrs] = useState<SavedQrRecord[]>(() => {
+    try {
+      const raw = window.localStorage.getItem(SAVED_QRS_STORAGE_KEY);
+      if (!raw) return [];
+      const parsed = JSON.parse(raw) as SavedQrRecord[];
+      return Array.isArray(parsed) ? parsed : [];
+    } catch {
+      return [];
+    }
+  });
+  const [cloudSavedQrs, setCloudSavedQrs] = useState<SavedQrRecord[]>([]);
+  const [activeSavedQrId, setActiveSavedQrId] = useState<string | null>(null);
+  const [savingQr, setSavingQr] = useState(false);
+
+  const savedQrs = useMemo(() => {
+    const byId = new Map<string, SavedQrRecord>();
+    for (const loc of localSavedQrs) byId.set(loc.id, loc);
+    for (const cld of cloudSavedQrs) {
+      const existingLocal = byId.get(cld.id);
+      byId.set(cld.id, {
+        ...cld,
+        state: {
+          ...cld.state,
+          brand: {
+            ...cld.state.brand,
+            logoDataUrl: existingLocal?.state.brand.logoDataUrl ?? cld.state.brand.logoDataUrl,
+          },
+          destDetails: {
+            ...cld.state.destDetails,
+            wifiPassword: existingLocal?.state.destDetails.wifiPassword ?? cld.state.destDetails.wifiPassword,
+          },
+        },
+      });
+    }
+    return Array.from(byId.values()).sort((a, b) => b.updatedAtMs - a.updatedAtMs);
+  }, [localSavedQrs, cloudSavedQrs]);
+
+  const activeSavedQrTitle = useMemo(
+    () => savedQrs.find((r) => r.id === activeSavedQrId)?.title || null,
+    [savedQrs, activeSavedQrId],
+  );
 
   const showToast = useCallback((msg: string, variant?: 'success' | 'error') => {
     const looksLikeError =
@@ -277,13 +330,28 @@ function VistaroApp() {
       if (nextUser) {
         setPublishedShopId(getShopIdForUser(nextUser));
         setSaveStatus('saved');
+        listCounterProjects(nextUser)
+          .then((items) => setCloudSavedQrs(items))
+          .catch(() => {
+            // Keep local saved QRs visible even if offline
+          });
       } else {
         setPublishedShopId(null);
+        setCloudSavedQrs([]);
         setSaveStatus('local');
       }
     });
     return () => unsub();
   }, []);
+
+  // Persist local saved QRs mirror
+  useEffect(() => {
+    try {
+      window.localStorage.setItem(SAVED_QRS_STORAGE_KEY, JSON.stringify(localSavedQrs));
+    } catch {
+      // Ignore quota errors
+    }
+  }, [localSavedQrs]);
 
   // Debounced localStorage draft persistence
   useEffect(() => {
@@ -373,12 +441,114 @@ function VistaroApp() {
       const shopId = await saveShopAndPublicHub(user, counterState);
       setPublishedShopId(shopId);
       setSaveStatus('saved');
+      const items = await listCounterProjects(user).catch(() => null);
+      if (items) setCloudSavedQrs(items);
       showToast('Your Smart QR shop page is live and saved.');
     } catch {
       setSaveStatus('local');
       showToast('Could not save your shop page. Please try again.');
     }
   }, [user, counterState, handleSignIn, showToast]);
+
+  const handleSaveQr = useCallback(
+    async (saveAsNew = false) => {
+      setSavingQr(true);
+      try {
+        const destMeta = DESTINATIONS.find((d) => d.id === counterState.destination);
+        const baseName = counterState.brand.businessName.trim() || counterState.headline.trim() || 'My QR';
+        const title = `${baseName} · ${destMeta?.label || counterState.destination}`.slice(0, 100);
+        const targetId =
+          !saveAsNew && activeSavedQrId
+            ? activeSavedQrId
+            : `qr-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`;
+        const nowMs = Date.now();
+        const targetShopId = user ? getShopIdForUser(user) : publishedShopId || undefined;
+        const publicUrl =
+          counterState.destination === 'smart' && targetShopId
+            ? `${window.location.origin}/s/${targetShopId}`
+            : undefined;
+
+        const localRecord: SavedQrRecord = {
+          id: targetId,
+          title,
+          destination: counterState.destination,
+          templateId: counterState.templateId,
+          themeId: counterState.themeId,
+          shopId: targetShopId,
+          publicUrl,
+          source: user ? 'cloud' : 'local',
+          updatedAtMs: nowMs,
+          state: counterState,
+        };
+
+        setLocalSavedQrs((prev) => [localRecord, ...prev.filter((r) => r.id !== targetId)]);
+        setActiveSavedQrId(targetId);
+
+        if (user) {
+          if (counterState.destination === 'smart') {
+            const shopId = await saveShopAndPublicHub(user, counterState);
+            setPublishedShopId(shopId);
+          }
+          await saveCounterProject(user, targetId, title, counterState, publicUrl);
+          const refreshed = await listCounterProjects(user).catch(() => null);
+          if (refreshed) setCloudSavedQrs(refreshed);
+          showToast(saveAsNew ? 'Saved a new QR to your cloud library.' : 'QR saved to My QRs (synced to cloud).', 'success');
+        } else {
+          showToast(saveAsNew ? 'Saved as a new QR on this browser.' : 'QR saved to My QRs on this browser.', 'success');
+        }
+      } catch {
+        showToast('Saved locally, but could not sync to cloud right now.', 'error');
+      } finally {
+        setSavingQr(false);
+      }
+    },
+    [counterState, activeSavedQrId, user, publishedShopId, showToast],
+  );
+
+  const handleEditSavedQr = useCallback(
+    (record: SavedQrRecord) => {
+      const defaults = createDefaultCounterState();
+      setCounterState({
+        ...defaults,
+        ...record.state,
+        brand: { ...defaults.brand, ...record.state.brand },
+        destDetails: { ...defaults.destDetails, ...record.state.destDetails },
+        blocks: { ...defaults.blocks, ...record.state.blocks },
+        elementOffsets: { ...(record.state.elementOffsets || {}) },
+      });
+      setActiveSavedQrId(record.id);
+      setCounterStep('details');
+      navigate('/');
+      showToast(`Loaded "${record.title}" for editing.`, 'success');
+    },
+    [navigate, showToast],
+  );
+
+  const handleDeleteSavedQr = useCallback(
+    async (record: SavedQrRecord) => {
+      setLocalSavedQrs((prev) => prev.filter((r) => r.id !== record.id));
+      setCloudSavedQrs((prev) => prev.filter((r) => r.id !== record.id));
+      if (activeSavedQrId === record.id) setActiveSavedQrId(null);
+      if (user && record.source === 'cloud') {
+        try {
+          await deleteCounterProject(user, record.id);
+          showToast(`Deleted "${record.title}".`, 'success');
+        } catch {
+          showToast('Removed locally, but could not delete from cloud.', 'error');
+        }
+      } else {
+        showToast(`Deleted "${record.title}".`, 'success');
+      }
+    },
+    [user, activeSavedQrId, showToast],
+  );
+
+  const handleCreateNewQr = useCallback(() => {
+    setCounterState(createDefaultCounterState());
+    setActiveSavedQrId(null);
+    setCounterStep('design');
+    navigate('/');
+  }, [navigate]);
 
   const updateCounter = useCallback((patch: Partial<CounterStandState>) => {
     setCounterState((prev) => ({ ...prev, ...patch }));
@@ -565,11 +735,15 @@ function VistaroApp() {
         template={activeTemplate}
         theme={activeTheme}
         qrValidation={qrValidation}
+        activeSavedQrId={activeSavedQrId}
+        activeSavedQrTitle={activeSavedQrTitle}
+        savingQr={savingQr}
+        onSaveQr={handleSaveQr}
         onUpdate={updateCounter}
         onGoToStep={(step) => setCounterStep(step)}
         onToast={showToast}
       />
-    ) : (
+    ) : mode === 'parcel' ? (
       <ParcelPreviewPanel
         parcel={parcelState}
         sizeSpec={activeParcelSize}
@@ -582,13 +756,15 @@ function VistaroApp() {
         onSignIn={handleSignIn}
         onToast={showToast}
       />
-    );
+    ) : null;
 
   return (
     <>
       <AppShell
         mode={mode}
-        onModeChange={(nextMode) => navigate(nextMode === 'parcel' ? '/parcel' : '/')}
+        onModeChange={(nextMode) =>
+          navigate(nextMode === 'parcel' ? '/parcel' : nextMode === 'library' ? '/my-qrs' : '/')
+        }
         counterStep={counterStep}
         onCounterStepChange={setCounterStep}
         parcelStep={parcelStep}
@@ -600,9 +776,23 @@ function VistaroApp() {
         onSignOut={handleSignOut}
         authLoading={authLoading}
         saveStatus={saveStatus}
+        savedQrCount={savedQrs.length}
         previewColumn={previewColumn}
       >
-        {mode === 'counter' ? (
+        {mode === 'library' ? (
+          <MyQrsPage
+            records={savedQrs}
+            activeId={activeSavedQrId}
+            user={user}
+            shopId={publishedShopId}
+            onEdit={handleEditSavedQr}
+            onDelete={handleDeleteSavedQr}
+            onCreateNew={handleCreateNewQr}
+            onSignIn={handleSignIn}
+            onOpenShop={(sid) => navigate(`/s/${sid}`)}
+            onToast={showToast}
+          />
+        ) : mode === 'counter' ? (
           <>
             {counterStep === 'design' && (
               <StepDesign
@@ -628,6 +818,7 @@ function VistaroApp() {
                 onSignIn={handleSignIn}
                 onPublishHub={handlePublishHub}
                 onChangeDetails={updateDestDetails}
+                onChangeBrand={updateBrand}
                 onToast={showToast}
               />
             )}

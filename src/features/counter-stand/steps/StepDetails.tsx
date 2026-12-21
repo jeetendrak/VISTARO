@@ -14,7 +14,7 @@ import {
   Loader2,
 } from 'lucide-react';
 import type { User } from 'firebase/auth';
-import { CounterStandState, DestinationDetails, StandTheme } from '../../../types/vistaro';
+import { BrandDetails, CounterStandState, DestinationDetails, StandTheme } from '../../../types/vistaro';
 import { QrValidationResult } from '../../../lib/qrPayload';
 
 interface StepDetailsProps {
@@ -26,6 +26,7 @@ interface StepDetailsProps {
   onSignIn: () => void;
   onPublishHub: () => Promise<void>;
   onChangeDetails: (patch: Partial<DestinationDetails>) => void;
+  onChangeBrand: (patch: Partial<BrandDetails>) => void;
   onToast: (msg: string) => void;
 }
 
@@ -49,6 +50,7 @@ export const StepDetails: React.FC<StepDetailsProps> = ({
   onSignIn,
   onPublishHub,
   onChangeDetails,
+  onChangeBrand,
   onToast,
 }) => {
   const [publishing, setPublishing] = useState(false);
@@ -218,12 +220,50 @@ export const StepDetails: React.FC<StepDetailsProps> = ({
                 placeholder="https://yourshop.com"
               />
               <FieldInput
+                label="Facebook page link"
+                value={state.brand.facebook}
+                onChange={(v) => onChangeBrand({ facebook: v })}
+                placeholder="https://facebook.com/yourshop"
+              />
+              <FieldInput
+                label="Phone number"
+                value={state.brand.phone}
+                onChange={(v) => onChangeBrand({ phone: v })}
+                placeholder="+91 98765 43210"
+              />
+              <FieldInput
+                label="Email address"
+                value={state.brand.email}
+                onChange={(v) => onChangeBrand({ email: v })}
+                placeholder="hello@yourshop.com"
+              />
+              <FieldInput
+                label="Shop address"
+                value={state.brand.address}
+                onChange={(v) => onChangeBrand({ address: v })}
+                placeholder="12 Main Road, Bengaluru"
+              />
+              <FieldInput
                 label="Stamp card reward text"
                 value={state.destDetails.smartStampReward}
                 onChange={(v) => onChangeDetails({ smartStampReward: v })}
                 placeholder="Free treat on stamp 6"
               />
+              <label className="flex flex-col gap-1.5">
+                <span className="text-[12.5px] font-semibold text-[#1E2E28]">Stamps needed for reward</span>
+                <input
+                  type="number"
+                  min={3}
+                  max={12}
+                  value={state.destDetails.smartStampGoal || 6}
+                  onChange={(e) => onChangeDetails({ smartStampGoal: Math.min(12, Math.max(3, Number(e.target.value) || 6)) })}
+                  className="w-full rounded-xl bg-[#F2F6F4] border border-[#E0E8E3] px-3.5 py-2.5 text-[13.5px] text-[#101815] focus:bg-white focus:border-[#00685A] transition-colors"
+                />
+              </label>
             </div>
+            <p className="text-[11.5px] text-[#5C6E67]">
+              After editing any field, click <strong>Save &amp; publish shop page</strong> so visitors see your latest links right away.
+            </p>
           </div>
         )}
       </div>

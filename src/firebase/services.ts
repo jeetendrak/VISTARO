@@ -2,6 +2,7 @@ import {
   doc,
   getDoc,
   setDoc,
+  deleteDoc,
   collection,
   getDocs,
   query,
@@ -21,6 +22,8 @@ import type {
   ParcelState,
   PublicRedemptionDoc,
   PublicShopDoc,
+  SavedQrRecord,
+  StandLayoutOffsets,
 } from '../types/vistaro';
 import { getParcelColor, getThemeById } from '../data/themes';
 import { generateDisplayCode, generateOpaqueToken, sanitizeUrl, sha256Hex } from '../lib/qrPayload';
@@ -72,7 +75,11 @@ export async function saveShopAndPublicHub(
       tagline: state.brand.tagline.trim().slice(0, 180),
       themeHex: theme.accent.slice(0, 16),
       instagram: (state.brand.instagram || state.destDetails.instagramHandle).trim().slice(0, 120),
-      whatsapp: (state.brand.phone || state.destDetails.whatsappPhone).replace(/\D/g, '').slice(0, 40),
+      whatsapp: (state.destDetails.whatsappPhone || state.brand.phone).replace(/\D/g, '').slice(0, 40),
+      phone: (state.brand.phone || state.destDetails.whatsappPhone).trim().slice(0, 40),
+      email: state.brand.email.trim().slice(0, 180),
+      facebook: state.brand.facebook.trim().slice(0, 160),
+      address: state.brand.address.trim().slice(0, 260),
       website: sanitizeUrl(state.brand.website || state.destDetails.websiteUrl).slice(0, 250),
       googleReviewUrl: sanitizeUrl(state.destDetails.reviewUrl).slice(0, 400),
       googleMapsUrl: sanitizeUrl(state.destDetails.mapsUrl).slice(0, 400),
@@ -82,26 +89,200 @@ export async function saveShopAndPublicHub(
       updatedAt: serverTimestamp(),
     });
 
-    await setDoc(projectRef, {
-      ownerId: user.uid,
-      shopId,
-      destinationType: state.destination,
-      templateId: state.templateId.slice(0, 80),
-      themeId: state.themeId.slice(0, 60),
-      qrPattern: state.qrPattern,
-      qrCenter: state.qrCenter,
-      qrInkMode: state.qrInkMode,
-      qrFrame: state.qrFrame,
-      headline: state.headline.slice(0, 140),
-      subtext: state.subtext.slice(0, 220),
-      footer: state.footer.slice(0, 140),
-      labelText: state.labelText.slice(0, 60),
-      updatedAt: serverTimestamp(),
-    });
+    await setDoc(projectRef, buildCounterProjectPayload(user.uid, shopId, state, `${safeBusinessName} · Smart QR`, `${window.location.origin}/s/${shopId}`));
 
     return shopId;
   } catch (error) {
     handleFirestoreError(error, OperationType.WRITE, `users/${user.uid}/shops/${shopId}`);
+  }
+}
+
+function safeParseOffsets(raw: unknown): StandLayoutOffsets {
+  if (typeof raw !== 'string' || !raw.trim()) return {};
+  try {
+    const parsed = JSON.parse(raw) as unknown;
+    if (!parsed || typeof parsed !== 'object') return {};
+    return parsed as StandLayoutOffsets;
+  } catch {
+    return {};
+  }
+}
+
+function buildCounterProjectPayload(
+  uid: string,
+  shopId: string,
+  state: CounterStandState,
+  title: string,
+  publicUrl?: string,
+) {
+  let offsetsJson = '{}';
+  try {
+    offsetsJson = JSON.stringify(state.elementOffsets || {}).slice(0, 600);
+  } catch {
+    offsetsJson = '{}';
+  }
+  return {
+    ownerId: uid,
+    shopId,
+    title: title.trim().slice(0, 120) || 'Untitled QR',
+    destinationType: state.destination,
+    templateId: state.templateId.slice(0, 80),
+    themeId: state.themeId.slice(0, 60),
+    qrPattern: state.qrPattern,
+    qrCenter: state.qrCenter,
+    qrInkMode: state.qrInkMode,
+    qrFrame: state.qrFrame,
+    headline: state.headline.slice(0, 140),
+    subtext: state.subtext.slice(0, 220),
+    footer: state.footer.slice(0, 140),
+    labelText: state.labelText.slice(0, 60),
+    businessName: state.brand.businessName.trim().slice(0, 120),
+    tagline: state.brand.tagline.trim().slice(0, 180),
+    instagram: state.brand.instagram.trim().slice(0, 120),
+    phone: state.brand.phone.trim().slice(0, 40),
+    website: state.brand.website.trim().slice(0, 250),
+    email: state.brand.email.trim().slice(0, 180),
+    facebook: state.brand.facebook.trim().slice(0, 160),
+    address: state.brand.address.trim().slice(0, 260),
+    upiId: state.destDetails.upiId.trim().slice(0, 120),
+    upiPayeeName: state.destDetails.upiPayeeName.trim().slice(0, 120),
+    upiAmount: state.destDetails.upiAmount.trim().slice(0, 24),
+    upiNote: state.destDetails.upiNote.trim().slice(0, 80),
+    reviewUrl: state.destDetails.reviewUrl.trim().slice(0, 400),
+    mapsUrl: state.destDetails.mapsUrl.trim().slice(0, 400),
+    whatsappPhone: state.destDetails.whatsappPhone.trim().slice(0, 40),
+    whatsappMessage: state.destDetails.whatsappMessage.trim().slice(0, 240),
+    wifiSsid: state.destDetails.wifiSsid.trim().slice(0, 100),
+    wifiSecurity: state.destDetails.wifiSecurity,
+    wifiHidden: Boolean(state.destDetails.wifiHidden),
+    smartStampEnabled: Boolean(state.destDetails.smartStampEnabled),
+    smartStampGoal: Math.min(20, Math.max(1, Number(state.destDetails.smartStampGoal) || 6)),
+    smartStampReward: state.destDetails.smartStampReward.trim().slice(0, 140),
+    showBrand: Boolean(state.blocks.showBrand),
+    showRating: Boolean(state.blocks.showRating),
+    showShortLink: Boolean(state.blocks.showShortLink),
+    showContacts: Boolean(state.blocks.showContacts),
+    showNfc: Boolean(state.blocks.showNfc),
+    offsetsJson,
+    publicUrl: (publicUrl || '').slice(0, 400),
+    updatedAt: serverTimestamp(),
+  };
+}
+
+export async function saveCounterProject(
+  user: User,
+  projectId: string,
+  title: string,
+  state: CounterStandState,
+  publicUrl?: string,
+): Promise<string> {
+  const shopId = getShopIdForUser(user);
+  const safeId = projectId.replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 100) || `qr-${Date.now()}`;
+  const path = `users/${user.uid}/shops/${shopId}/counterProjects/${safeId}`;
+  try {
+    await setDoc(doc(db, 'users', user.uid, 'shops', shopId, 'counterProjects', safeId), buildCounterProjectPayload(user.uid, shopId, state, title, publicUrl));
+    return safeId;
+  } catch (error) {
+    handleFirestoreError(error, OperationType.WRITE, path);
+  }
+}
+
+export async function listCounterProjects(user: User): Promise<SavedQrRecord[]> {
+  const shopId = getShopIdForUser(user);
+  const path = `users/${user.uid}/shops/${shopId}/counterProjects`;
+  try {
+    const q = query(
+      collection(db, 'users', user.uid, 'shops', shopId, 'counterProjects'),
+      where('ownerId', '==', user.uid),
+      limit(50),
+    );
+    const snap = await getDocs(q);
+    return snap.docs
+      .map((d) => {
+        const data = d.data();
+        const destination = String(data.destinationType || 'smart') as CounterStandState['destination'];
+        const updatedAtRaw = data.updatedAt as { toMillis?: () => number } | undefined;
+        const updatedAtMs = updatedAtRaw?.toMillis ? updatedAtRaw.toMillis() : Date.now();
+        const restoredState: CounterStandState = {
+          destination,
+          category: 'all',
+          styleFilter: 'all',
+          templateId: String(data.templateId || 'smart-stamp-card'),
+          themeId: String(data.themeId || 'clean-white'),
+          qrPattern: (data.qrPattern || 'square') as CounterStandState['qrPattern'],
+          qrCenter: (data.qrCenter || 'none') as CounterStandState['qrCenter'],
+          qrInkMode: (data.qrInkMode || 'auto') as CounterStandState['qrInkMode'],
+          qrFrame: (data.qrFrame || 'auto') as CounterStandState['qrFrame'],
+          brand: {
+            businessName: String(data.businessName || ''),
+            tagline: String(data.tagline || ''),
+            logoDataUrl: null,
+            instagram: String(data.instagram || ''),
+            phone: String(data.phone || ''),
+            website: String(data.website || ''),
+            email: String(data.email || ''),
+            facebook: String(data.facebook || ''),
+            address: String(data.address || ''),
+          },
+          destDetails: {
+            upiId: String(data.upiId || ''),
+            upiPayeeName: String(data.upiPayeeName || ''),
+            upiAmount: String(data.upiAmount || ''),
+            upiNote: String(data.upiNote || ''),
+            reviewUrl: String(data.reviewUrl || ''),
+            instagramHandle: String(data.instagram || ''),
+            mapsUrl: String(data.mapsUrl || ''),
+            whatsappPhone: String(data.whatsappPhone || ''),
+            whatsappMessage: String(data.whatsappMessage || 'Hi! I scanned your QR code.'),
+            wifiSsid: String(data.wifiSsid || ''),
+            wifiPassword: '',
+            wifiSecurity: (data.wifiSecurity || 'WPA') as CounterStandState['destDetails']['wifiSecurity'],
+            wifiHidden: Boolean(data.wifiHidden),
+            smartStampEnabled: data.smartStampEnabled !== false,
+            smartStampGoal: Math.min(20, Math.max(1, Number(data.smartStampGoal) || 6)),
+            smartStampReward: String(data.smartStampReward || 'Free coffee on your 6th visit!'),
+            websiteUrl: String(data.website || ''),
+          },
+          blocks: {
+            showBrand: data.showBrand !== false,
+            showRating: data.showRating !== false,
+            showShortLink: data.showShortLink !== false,
+            showContacts: data.showContacts !== false,
+            showNfc: data.showNfc !== false,
+          },
+          headline: String(data.headline || ''),
+          subtext: String(data.subtext || ''),
+          footer: String(data.footer || ''),
+          labelText: String(data.labelText || ''),
+          printUnit: 'in',
+          elementOffsets: safeParseOffsets(data.offsetsJson),
+        };
+        return {
+          id: d.id,
+          title: String(data.title || data.businessName || 'Saved QR'),
+          destination,
+          templateId: restoredState.templateId,
+          themeId: restoredState.themeId,
+          shopId,
+          publicUrl: typeof data.publicUrl === 'string' && data.publicUrl ? data.publicUrl : undefined,
+          source: 'cloud' as const,
+          updatedAtMs,
+          state: restoredState,
+        };
+      })
+      .sort((a, b) => b.updatedAtMs - a.updatedAtMs);
+  } catch (error) {
+    handleFirestoreError(error, OperationType.LIST, path);
+  }
+}
+
+export async function deleteCounterProject(user: User, projectId: string): Promise<void> {
+  const shopId = getShopIdForUser(user);
+  const path = `users/${user.uid}/shops/${shopId}/counterProjects/${projectId}`;
+  try {
+    await deleteDoc(doc(db, 'users', user.uid, 'shops', shopId, 'counterProjects', projectId));
+  } catch (error) {
+    handleFirestoreError(error, OperationType.DELETE, path);
   }
 }
 

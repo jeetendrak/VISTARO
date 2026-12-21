@@ -78,7 +78,8 @@ service cloud.firestore {
       return data.keys().hasAll(['ownerId', 'shopId', 'businessName', 'updatedAt'])
         && data.keys().hasOnly([
           'ownerId', 'shopId', 'businessName', 'tagline', 'themeHex',
-          'instagram', 'whatsapp', 'website', 'googleReviewUrl', 'googleMapsUrl',
+          'instagram', 'whatsapp', 'phone', 'email', 'facebook', 'address',
+          'website', 'googleReviewUrl', 'googleMapsUrl',
           'stampEnabled', 'stampGoal', 'stampRewardText', 'updatedAt'
         ])
         && data.ownerId is string && data.ownerId == request.auth.uid
@@ -88,6 +89,10 @@ service cloud.firestore {
         && optStr(data, 'themeHex', 16)
         && optStr(data, 'instagram', 120)
         && optStr(data, 'whatsapp', 40)
+        && optStr(data, 'phone', 40)
+        && optStr(data, 'email', 180)
+        && optStr(data, 'facebook', 160)
+        && optStr(data, 'address', 260)
         && optStr(data, 'website', 250)
         && optStr(data, 'googleReviewUrl', 400)
         && optStr(data, 'googleMapsUrl', 400)
@@ -100,12 +105,20 @@ service cloud.firestore {
     function isValidCounterProject(data, uid, shopId) {
       return data.keys().hasAll(['ownerId', 'shopId', 'destinationType', 'templateId', 'updatedAt'])
         && data.keys().hasOnly([
-          'ownerId', 'shopId', 'destinationType', 'templateId', 'themeId',
+          'ownerId', 'shopId', 'title', 'destinationType', 'templateId', 'themeId',
           'qrPattern', 'qrCenter', 'qrInkMode', 'qrFrame',
-          'headline', 'subtext', 'footer', 'labelText', 'updatedAt'
+          'headline', 'subtext', 'footer', 'labelText',
+          'businessName', 'tagline', 'instagram', 'phone', 'website', 'email', 'facebook', 'address',
+          'upiId', 'upiPayeeName', 'upiAmount', 'upiNote',
+          'reviewUrl', 'mapsUrl', 'whatsappPhone', 'whatsappMessage',
+          'wifiSsid', 'wifiSecurity', 'wifiHidden',
+          'smartStampEnabled', 'smartStampGoal', 'smartStampReward',
+          'showBrand', 'showRating', 'showShortLink', 'showContacts', 'showNfc',
+          'offsetsJson', 'publicUrl', 'updatedAt'
         ])
         && data.ownerId is string && data.ownerId == uid
         && data.shopId is string && data.shopId == shopId
+        && optStr(data, 'title', 120)
         && data.destinationType is string && data.destinationType.size() <= 40
         && data.templateId is string && data.templateId.size() <= 80
         && optStr(data, 'themeId', 60)
@@ -117,6 +130,35 @@ service cloud.firestore {
         && optStr(data, 'subtext', 220)
         && optStr(data, 'footer', 140)
         && optStr(data, 'labelText', 60)
+        && optStr(data, 'businessName', 120)
+        && optStr(data, 'tagline', 180)
+        && optStr(data, 'instagram', 120)
+        && optStr(data, 'phone', 40)
+        && optStr(data, 'website', 250)
+        && optStr(data, 'email', 180)
+        && optStr(data, 'facebook', 160)
+        && optStr(data, 'address', 260)
+        && optStr(data, 'upiId', 120)
+        && optStr(data, 'upiPayeeName', 120)
+        && optStr(data, 'upiAmount', 24)
+        && optStr(data, 'upiNote', 80)
+        && optStr(data, 'reviewUrl', 400)
+        && optStr(data, 'mapsUrl', 400)
+        && optStr(data, 'whatsappPhone', 40)
+        && optStr(data, 'whatsappMessage', 240)
+        && optStr(data, 'wifiSsid', 100)
+        && (!('wifiSecurity' in data) || data.wifiSecurity in ['WPA', 'WPA3', 'WEP', 'nopass'])
+        && (!('wifiHidden' in data) || data.wifiHidden is bool)
+        && (!('smartStampEnabled' in data) || data.smartStampEnabled is bool)
+        && (!('smartStampGoal' in data) || (data.smartStampGoal is number && data.smartStampGoal >= 1 && data.smartStampGoal <= 20))
+        && optStr(data, 'smartStampReward', 140)
+        && (!('showBrand' in data) || data.showBrand is bool)
+        && (!('showRating' in data) || data.showRating is bool)
+        && (!('showShortLink' in data) || data.showShortLink is bool)
+        && (!('showContacts' in data) || data.showContacts is bool)
+        && (!('showNfc' in data) || data.showNfc is bool)
+        && optStr(data, 'offsetsJson', 600)
+        && optStr(data, 'publicUrl', 400)
         && data.updatedAt is timestamp;
     }
 
@@ -250,8 +292,15 @@ service cloud.firestore {
             && incoming().shopId == existing().shopId
             && incoming().updatedAt == request.time
             && incoming().diff(existing()).affectedKeys().hasOnly([
-              'destinationType', 'templateId', 'themeId', 'qrPattern', 'qrCenter',
-              'qrInkMode', 'qrFrame', 'headline', 'subtext', 'footer', 'labelText', 'updatedAt'
+              'title', 'destinationType', 'templateId', 'themeId', 'qrPattern', 'qrCenter',
+              'qrInkMode', 'qrFrame', 'headline', 'subtext', 'footer', 'labelText',
+              'businessName', 'tagline', 'instagram', 'phone', 'website', 'email', 'facebook', 'address',
+              'upiId', 'upiPayeeName', 'upiAmount', 'upiNote',
+              'reviewUrl', 'mapsUrl', 'whatsappPhone', 'whatsappMessage',
+              'wifiSsid', 'wifiSecurity', 'wifiHidden',
+              'smartStampEnabled', 'smartStampGoal', 'smartStampReward',
+              'showBrand', 'showRating', 'showShortLink', 'showContacts', 'showNfc',
+              'offsetsJson', 'publicUrl', 'updatedAt'
             ]);
           allow delete: if isValidId(uid) && isValidId(shopId) && isValidId(projectId) && isVerifiedUser() && isOwner(uid);
         }
@@ -284,6 +333,7 @@ service cloud.firestore {
         && incoming().updatedAt == request.time
         && incoming().diff(existing()).affectedKeys().hasOnly([
           'businessName', 'tagline', 'themeHex', 'instagram', 'whatsapp',
+          'phone', 'email', 'facebook', 'address',
           'website', 'googleReviewUrl', 'googleMapsUrl', 'stampEnabled',
           'stampGoal', 'stampRewardText', 'updatedAt'
         ]);

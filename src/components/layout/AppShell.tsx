@@ -16,6 +16,7 @@ import {
   ChevronLeft,
   ChevronRight,
   LogOut,
+  FolderHeart,
 } from 'lucide-react';
 import type { User } from 'firebase/auth';
 import { AppMode, CounterStepId, ParcelStepId } from '../../types/vistaro';
@@ -34,6 +35,7 @@ interface AppShellProps {
   onSignOut: () => void;
   authLoading: boolean;
   saveStatus: 'idle' | 'saving' | 'saved' | 'local';
+  savedQrCount?: number;
   previewColumn: React.ReactNode;
   children: React.ReactNode;
 }
@@ -80,6 +82,7 @@ export const AppShell: React.FC<AppShellProps> = ({
   onSignOut,
   authLoading,
   saveStatus,
+  savedQrCount = 0,
   previewColumn,
   children,
 }) => {
@@ -118,29 +121,43 @@ export const AppShell: React.FC<AppShellProps> = ({
           </button>
 
           <div className="flex flex-col items-center gap-1.5 my-1">
-            {steps.map((step) => {
-              const isActive = step.id === activeId;
-              const showDot = mode === 'counter' && step.id === 'details' && detailsNeedsAttention;
-              return (
-                <button
-                  key={step.id}
-                  type="button"
-                  title={step.label}
-                  aria-label={step.label}
-                  onClick={() => goToStep(step.id)}
-                  className={`relative w-10 h-10 rounded-full flex items-center justify-center transition-colors cursor-pointer ${
-                    isActive
-                      ? 'bg-[#00685A] text-white shadow-xs'
-                      : 'text-[#394A43] hover:bg-[#EEF5F1]'
-                  }`}
-                >
-                  {step.icon}
-                  {showDot && (
-                    <span className="absolute top-1.5 right-1.5 w-2 h-2 rounded-full bg-[#F5A623] ring-2 ring-white" />
-                  )}
-                </button>
-              );
-            })}
+            {mode !== 'library' &&
+              steps.map((step) => {
+                const isActive = step.id === activeId;
+                const showDot = mode === 'counter' && step.id === 'details' && detailsNeedsAttention;
+                return (
+                  <button
+                    key={step.id}
+                    type="button"
+                    title={step.label}
+                    aria-label={step.label}
+                    onClick={() => goToStep(step.id)}
+                    className={`relative w-10 h-10 rounded-full flex items-center justify-center transition-colors cursor-pointer ${
+                      isActive
+                        ? 'bg-[#00685A] text-white shadow-xs'
+                        : 'text-[#394A43] hover:bg-[#EEF5F1]'
+                    }`}
+                  >
+                    {step.icon}
+                    {showDot && (
+                      <span className="absolute top-1.5 right-1.5 w-2 h-2 rounded-full bg-[#F5A623] ring-2 ring-white" />
+                    )}
+                  </button>
+                );
+              })}
+            <button
+              type="button"
+              title="My QRs"
+              aria-label="My QRs"
+              onClick={() => onModeChange('library')}
+              className={`relative w-10 h-10 rounded-full flex items-center justify-center transition-colors cursor-pointer ${
+                mode === 'library'
+                  ? 'bg-[#00685A] text-white shadow-xs'
+                  : 'text-[#394A43] hover:bg-[#EEF5F1]'
+              }`}
+            >
+              <FolderHeart size={18} />
+            </button>
           </div>
 
           <div className="flex flex-col items-center gap-2 pt-1 border-t border-[#EDF3EF] w-full">
@@ -209,40 +226,46 @@ export const AppShell: React.FC<AppShellProps> = ({
             </button>
 
             {/* Step Links */}
-            <nav aria-label="Builder steps" className="flex items-center gap-4 sm:gap-6 overflow-x-auto no-scrollbar">
-              {steps.map((step) => {
-                const isActive = step.id === activeId;
-                const showDot = mode === 'counter' && step.id === 'details' && detailsNeedsAttention;
-                return (
-                  <button
-                    key={step.id}
-                    type="button"
-                    onClick={() => goToStep(step.id)}
-                    className={`relative py-1.5 text-[13.5px] whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
-                      isActive ? 'text-[#101815] font-semibold' : 'text-[#4B5E56] font-medium hover:text-[#101815]'
-                    }`}
-                  >
-                    {step.label}
-                    {showDot && (
-                      <span
-                        className="absolute -top-0.5 -right-2 w-1.5 h-1.5 rounded-full bg-[#F5A623]"
-                        title="Needs details"
-                      />
-                    )}
-                    {isActive && (
-                      <span className="absolute left-0 right-0 -bottom-0.5 h-[2px] rounded-full bg-[#00685A]" />
-                    )}
-                  </button>
-                );
-              })}
-            </nav>
+            {mode !== 'library' ? (
+              <nav aria-label="Builder steps" className="flex items-center gap-4 sm:gap-6 overflow-x-auto no-scrollbar">
+                {steps.map((step) => {
+                  const isActive = step.id === activeId;
+                  const showDot = mode === 'counter' && step.id === 'details' && detailsNeedsAttention;
+                  return (
+                    <button
+                      key={step.id}
+                      type="button"
+                      onClick={() => goToStep(step.id)}
+                      className={`relative py-1.5 text-[13.5px] whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
+                        isActive ? 'text-[#101815] font-semibold' : 'text-[#4B5E56] font-medium hover:text-[#101815]'
+                      }`}
+                    >
+                      {step.label}
+                      {showDot && (
+                        <span
+                          className="absolute -top-0.5 -right-2 w-1.5 h-1.5 rounded-full bg-[#F5A623]"
+                          title="Needs details"
+                        />
+                      )}
+                      {isActive && (
+                        <span className="absolute left-0 right-0 -bottom-0.5 h-[2px] rounded-full bg-[#00685A]" />
+                      )}
+                    </button>
+                  );
+                })}
+              </nav>
+            ) : (
+              <div className="text-[13.5px] font-semibold text-[#101815]">
+                Saved QR Library
+              </div>
+            )}
 
             {/* Product Mode Switcher */}
             <div className="flex items-center bg-white border border-[#DCE6E0] rounded-full p-1 shadow-[0_1px_3px_rgba(16,24,21,0.04)] shrink-0">
               <button
                 type="button"
                 onClick={() => onModeChange('counter')}
-                className={`flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-[12.5px] font-semibold whitespace-nowrap transition-colors cursor-pointer ${
+                className={`flex items-center gap-1.5 px-3 py-1.5 rounded-full text-[12.5px] font-semibold whitespace-nowrap transition-colors cursor-pointer ${
                   mode === 'counter'
                     ? 'bg-[#00685A] text-white'
                     : 'text-[#394A43] hover:text-[#101815]'
@@ -254,7 +277,7 @@ export const AppShell: React.FC<AppShellProps> = ({
               <button
                 type="button"
                 onClick={() => onModeChange('parcel')}
-                className={`flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-[12.5px] font-semibold whitespace-nowrap transition-colors cursor-pointer ${
+                className={`flex items-center gap-1.5 px-3 py-1.5 rounded-full text-[12.5px] font-semibold whitespace-nowrap transition-colors cursor-pointer ${
                   mode === 'parcel'
                     ? 'bg-[#00685A] text-white'
                     : 'text-[#394A43] hover:text-[#101815]'
@@ -265,6 +288,27 @@ export const AppShell: React.FC<AppShellProps> = ({
                 <span className="px-1.5 py-0.5 rounded bg-[#FEF0A4] text-[#5C4300] text-[10px] font-bold leading-none">
                   New
                 </span>
+              </button>
+              <button
+                type="button"
+                onClick={() => onModeChange('library')}
+                className={`flex items-center gap-1.5 px-3 py-1.5 rounded-full text-[12.5px] font-semibold whitespace-nowrap transition-colors cursor-pointer ${
+                  mode === 'library'
+                    ? 'bg-[#00685A] text-white'
+                    : 'text-[#394A43] hover:text-[#101815]'
+                }`}
+              >
+                <FolderHeart size={14} />
+                <span>My QRs</span>
+                {savedQrCount > 0 && (
+                  <span
+                    className={`px-1.5 py-0.5 rounded-full text-[10px] font-bold leading-none ${
+                      mode === 'library' ? 'bg-white/25 text-white' : 'bg-[#EAF6F1] text-[#00685A]'
+                    }`}
+                  >
+                    {savedQrCount}
+                  </span>
+                )}
               </button>
             </div>
           </header>
@@ -291,14 +335,17 @@ export const AppShell: React.FC<AppShellProps> = ({
             </main>
 
             {/* Right Sticky Live Preview Column */}
-            <aside className="w-full xl:w-[340px] shrink-0 xl:sticky xl:top-4 flex flex-col gap-3.5">
-              {previewColumn}
-            </aside>
+            {mode !== 'library' && previewColumn && (
+              <aside className="w-full xl:w-[340px] shrink-0 xl:sticky xl:top-4 flex flex-col gap-3.5">
+                {previewColumn}
+              </aside>
+            )}
           </div>
         </div>
       </div>
 
       {/* Fixed Bottom Navigation Pill Bar (clear padding below content so it never overlaps) */}
+      {mode !== 'library' && (
       <div className="fixed bottom-4 left-0 right-0 z-30 pointer-events-none px-4">
         <div className="max-w-[1480px] mx-auto flex xl:pr-[360px] md:pl-[74px]">
           <div className="vistaro-float pointer-events-auto w-full rounded-full px-3 sm:px-4 py-2.5 flex items-center justify-between gap-3">
@@ -352,6 +399,7 @@ export const AppShell: React.FC<AppShellProps> = ({
           </div>
         </div>
       </div>
+      )}
     </div>
   );
 };
