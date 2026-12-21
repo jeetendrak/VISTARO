@@ -1,0 +1,346 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // 1. Default-deny catch-all
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // 2. Global Hardened Primitives
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(uid) {
+      return isSignedIn() && request.auth.uid == uid;
+    }
+
+    function optStr(data, key, maxLen) {
+      return !(key in data) || (data[key] is string && data[key].size() <= maxLen);
+    }
+
+    // 3. Entity Validation Blueprints
+    function isValidUserProfile(data, uid) {
+      return data.keys().hasAll(['uid', 'displayName', 'email', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'displayName', 'email', 'photoURL', 'defaultShopId', 'createdAt', 'updatedAt'])
+        && data.uid is string && data.uid == uid && data.uid.size() <= 128
+        && data.displayName is string && data.displayName.size() <= 120
+        && data.email is string && data.email.size() <= 180
+        && optStr(data, 'photoURL', 500)
+        && optStr(data, 'defaultShopId', 128)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidShop(data, uid, shopId) {
+      return data.keys().hasAll(['ownerId', 'shopId', 'businessName', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly([
+          'ownerId', 'shopId', 'businessName', 'tagline', 'instagram', 'phone',
+          'website', 'email', 'facebook', 'address', 'googleReviewUrl', 'googleMapsUrl',
+          'stampGoal', 'stampEnabled', 'stampRewardText', 'createdAt', 'updatedAt'
+        ])
+        && data.ownerId is string && data.ownerId == uid
+        && data.shopId is string && data.shopId == shopId
+        && data.businessName is string && data.businessName.size() >= 1 && data.businessName.size() <= 120
+        && optStr(data, 'tagline', 180)
+        && optStr(data, 'instagram', 120)
+        && optStr(data, 'phone', 40)
+        && optStr(data, 'website', 250)
+        && optStr(data, 'email', 180)
+        && optStr(data, 'facebook', 160)
+        && optStr(data, 'address', 260)
+        && optStr(data, 'googleReviewUrl', 400)
+        && optStr(data, 'googleMapsUrl', 400)
+        && (!('stampGoal' in data) || (data.stampGoal is number && data.stampGoal >= 1 && data.stampGoal <= 20))
+        && (!('stampEnabled' in data) || data.stampEnabled is bool)
+        && optStr(data, 'stampRewardText', 140)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidPublicShop(data, shopId) {
+      return data.keys().hasAll(['ownerId', 'shopId', 'businessName', 'updatedAt'])
+        && data.keys().hasOnly([
+          'ownerId', 'shopId', 'businessName', 'tagline', 'themeHex',
+          'instagram', 'whatsapp', 'website', 'googleReviewUrl', 'googleMapsUrl',
+          'stampEnabled', 'stampGoal', 'stampRewardText', 'updatedAt'
+        ])
+        && data.ownerId is string && data.ownerId == request.auth.uid
+        && data.shopId is string && data.shopId == shopId
+        && data.businessName is string && data.businessName.size() >= 1 && data.businessName.size() <= 120
+        && optStr(data, 'tagline', 180)
+        && optStr(data, 'themeHex', 16)
+        && optStr(data, 'instagram', 120)
+        && optStr(data, 'whatsapp', 40)
+        && optStr(data, 'website', 250)
+        && optStr(data, 'googleReviewUrl', 400)
+        && optStr(data, 'googleMapsUrl', 400)
+        && (!('stampEnabled' in data) || data.stampEnabled is bool)
+        && (!('stampGoal' in data) || (data.stampGoal is number && data.stampGoal >= 1 && data.stampGoal <= 20))
+        && optStr(data, 'stampRewardText', 140)
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidCounterProject(data, uid, shopId) {
+      return data.keys().hasAll(['ownerId', 'shopId', 'destinationType', 'templateId', 'updatedAt'])
+        && data.keys().hasOnly([
+          'ownerId', 'shopId', 'destinationType', 'templateId', 'themeId',
+          'qrPattern', 'qrCenter', 'qrInkMode', 'qrFrame',
+          'headline', 'subtext', 'footer', 'labelText', 'updatedAt'
+        ])
+        && data.ownerId is string && data.ownerId == uid
+        && data.shopId is string && data.shopId == shopId
+        && data.destinationType is string && data.destinationType.size() <= 40
+        && data.templateId is string && data.templateId.size() <= 80
+        && optStr(data, 'themeId', 60)
+        && (!('qrPattern' in data) || data.qrPattern in ['square', 'rounded', 'dots'])
+        && (!('qrCenter' in data) || data.qrCenter in ['none', 'logo', 'icon'])
+        && (!('qrInkMode' in data) || data.qrInkMode in ['auto', 'black', 'theme'])
+        && (!('qrFrame' in data) || data.qrFrame in ['auto', 'none', 'border', 'corners', 'tag'])
+        && optStr(data, 'headline', 140)
+        && optStr(data, 'subtext', 220)
+        && optStr(data, 'footer', 140)
+        && optStr(data, 'labelText', 60)
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidLabelBatch(data, uid, shopId, batchId) {
+      return data.keys().hasAll(['ownerId', 'shopId', 'batchId', 'sizeId', 'quantity', 'createdAt'])
+        && data.keys().hasOnly([
+          'ownerId', 'shopId', 'batchId', 'sizeId', 'quantity', 'offerTitle',
+          'giveCoupon', 'giveStamp', 'validDays', 'createdAt'
+        ])
+        && data.ownerId is string && data.ownerId == uid
+        && data.shopId is string && data.shopId == shopId
+        && data.batchId is string && data.batchId == batchId
+        && data.sizeId is string && data.sizeId.size() <= 40
+        && data.quantity is number && data.quantity >= 1 && data.quantity <= 50
+        && optStr(data, 'offerTitle', 140)
+        && (!('giveCoupon' in data) || data.giveCoupon is bool)
+        && (!('giveStamp' in data) || data.giveStamp is bool)
+        && (!('validDays' in data) || (data.validDays is number && data.validDays >= 1 && data.validDays <= 365))
+        && data.createdAt is timestamp;
+    }
+
+    function isValidPublicRedemption(data, tokenHash) {
+      return data.keys().hasAll([
+          'ownerId', 'shopId', 'batchId', 'tokenHash', 'displayCode',
+          'businessName', 'giveCoupon', 'giveStamp', 'validDays', 'expiresAtMs', 'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'shopId', 'batchId', 'tokenHash', 'displayCode', 'labelNumber',
+          'businessName', 'themeHex', 'offerTitle', 'giveCoupon', 'giveStamp',
+          'validDays', 'whatsappReorder', 'expiresAtMs', 'createdAt'
+        ])
+        && data.ownerId is string && data.ownerId == request.auth.uid
+        && data.shopId is string && isValidId(data.shopId)
+        && data.batchId is string && isValidId(data.batchId)
+        && data.tokenHash is string && data.tokenHash == tokenHash && data.tokenHash.size() >= 16 && data.tokenHash.size() <= 128
+        && data.displayCode is string && data.displayCode.size() >= 4 && data.displayCode.size() <= 24
+        && (!('labelNumber' in data) || (data.labelNumber is number && data.labelNumber >= 1 && data.labelNumber <= 500))
+        && data.businessName is string && data.businessName.size() <= 120
+        && optStr(data, 'themeHex', 16)
+        && optStr(data, 'offerTitle', 140)
+        && data.giveCoupon is bool
+        && data.giveStamp is bool
+        && data.validDays is number && data.validDays >= 1 && data.validDays <= 365
+        && optStr(data, 'whatsappReorder', 40)
+        && data.expiresAtMs is number && data.expiresAtMs > 0
+        && data.createdAt is timestamp;
+    }
+
+    function isValidRedemptionClaim(data, tokenHash) {
+      return data.keys().hasAll(['buyerUid', 'shopId', 'tokenHash', 'couponCode', 'stampGranted', 'claimedAt'])
+        && data.keys().hasOnly(['buyerUid', 'shopId', 'tokenHash', 'couponCode', 'stampGranted', 'claimedAt'])
+        && data.buyerUid is string && data.buyerUid == request.auth.uid
+        && data.shopId is string && isValidId(data.shopId)
+        && data.tokenHash is string && data.tokenHash == tokenHash
+        && data.couponCode is string && data.couponCode.size() <= 32
+        && data.stampGranted is bool
+        && data.claimedAt is timestamp && data.claimedAt == request.time;
+    }
+
+    function isValidDailyStampClaim(data, claimKey) {
+      return data.keys().hasAll(['buyerUid', 'shopId', 'dayKey', 'tokenHash', 'claimedAt'])
+        && data.keys().hasOnly(['buyerUid', 'shopId', 'dayKey', 'tokenHash', 'claimedAt'])
+        && data.buyerUid is string && data.buyerUid == request.auth.uid
+        && data.shopId is string && isValidId(data.shopId)
+        && data.dayKey is string && data.dayKey.matches('^\\d{4}-\\d{2}-\\d{2}$')
+        && claimKey == (request.auth.uid + '_' + data.shopId + '_' + data.dayKey)
+        && data.tokenHash is string && data.tokenHash.size() <= 128
+        && data.claimedAt is timestamp && data.claimedAt == request.time;
+    }
+
+    function isValidBuyerCoupon(data, couponKey) {
+      return data.keys().hasAll(['buyerUid', 'shopId', 'couponCode', 'offerTitle', 'expiresAtMs', 'stamps', 'updatedAt'])
+        && data.keys().hasOnly(['buyerUid', 'shopId', 'couponCode', 'offerTitle', 'expiresAtMs', 'stamps', 'updatedAt'])
+        && data.buyerUid is string && data.buyerUid == request.auth.uid
+        && data.shopId is string && isValidId(data.shopId)
+        && couponKey == (request.auth.uid + '_' + data.shopId)
+        && data.couponCode is string && data.couponCode.size() <= 32
+        && data.offerTitle is string && data.offerTitle.size() <= 140
+        && data.expiresAtMs is number && data.expiresAtMs > 0
+        && data.stamps is number && data.stamps >= 0 && data.stamps <= 1000
+        && data.updatedAt is timestamp && data.updatedAt == request.time;
+    }
+
+    // 4. User Profile (PII isolated strictly to owner)
+    match /users/{uid} {
+      allow get: if isValidId(uid) && isOwner(uid);
+      allow list: if false;
+      allow create: if isValidId(uid) && isVerifiedUser() && isOwner(uid)
+        && isValidUserProfile(incoming(), uid)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(uid) && isVerifiedUser() && isOwner(uid)
+        && isValidUserProfile(incoming(), uid)
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'photoURL', 'defaultShopId', 'updatedAt']);
+      allow delete: if false;
+
+      // 5. Private Shops
+      match /shops/{shopId} {
+        allow get: if isValidId(uid) && isValidId(shopId) && isOwner(uid);
+        allow list: if isOwner(uid) && resource.data.ownerId == request.auth.uid;
+        allow create: if isValidId(uid) && isValidId(shopId) && isVerifiedUser() && isOwner(uid)
+          && isValidShop(incoming(), uid, shopId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time;
+        allow update: if isValidId(uid) && isValidId(shopId) && isVerifiedUser() && isOwner(uid)
+          && isValidShop(incoming(), uid, shopId)
+          && incoming().ownerId == existing().ownerId
+          && incoming().shopId == existing().shopId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'businessName', 'tagline', 'instagram', 'phone', 'website', 'email',
+            'facebook', 'address', 'googleReviewUrl', 'googleMapsUrl',
+            'stampGoal', 'stampEnabled', 'stampRewardText', 'updatedAt'
+          ]);
+        allow delete: if isValidId(uid) && isValidId(shopId) && isVerifiedUser() && isOwner(uid);
+
+        // 6. Counter Stand Projects
+        match /counterProjects/{projectId} {
+          allow get: if isValidId(uid) && isValidId(shopId) && isValidId(projectId) && isOwner(uid);
+          allow list: if isOwner(uid) && resource.data.ownerId == request.auth.uid;
+          allow create: if isValidId(uid) && isValidId(shopId) && isValidId(projectId) && isVerifiedUser() && isOwner(uid)
+            && isValidCounterProject(incoming(), uid, shopId)
+            && incoming().updatedAt == request.time;
+          allow update: if isValidId(uid) && isValidId(shopId) && isValidId(projectId) && isVerifiedUser() && isOwner(uid)
+            && isValidCounterProject(incoming(), uid, shopId)
+            && incoming().ownerId == existing().ownerId
+            && incoming().shopId == existing().shopId
+            && incoming().updatedAt == request.time
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'destinationType', 'templateId', 'themeId', 'qrPattern', 'qrCenter',
+              'qrInkMode', 'qrFrame', 'headline', 'subtext', 'footer', 'labelText', 'updatedAt'
+            ]);
+          allow delete: if isValidId(uid) && isValidId(shopId) && isValidId(projectId) && isVerifiedUser() && isOwner(uid);
+        }
+
+        // 7. Label Batches
+        match /labelBatches/{batchId} {
+          allow get: if isValidId(uid) && isValidId(shopId) && isValidId(batchId) && isOwner(uid);
+          allow list: if isOwner(uid) && resource.data.ownerId == request.auth.uid;
+          allow create: if isValidId(uid) && isValidId(shopId) && isValidId(batchId) && isVerifiedUser() && isOwner(uid)
+            && isValidLabelBatch(incoming(), uid, shopId, batchId)
+            && incoming().createdAt == request.time;
+          allow update: if false;
+          allow delete: if false;
+        }
+      }
+    }
+
+    // 8. Public Shop Hub (/s/{shopId}) — Safe non-PII projection, get only (no list scraping)
+    match /publicShops/{shopId} {
+      allow get: if isValidId(shopId);
+      allow list: if false;
+      allow create: if isValidId(shopId) && isVerifiedUser()
+        && isValidPublicShop(incoming(), shopId)
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(shopId) && isVerifiedUser()
+        && existing().ownerId == request.auth.uid
+        && isValidPublicShop(incoming(), shopId)
+        && incoming().ownerId == existing().ownerId
+        && incoming().shopId == existing().shopId
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'businessName', 'tagline', 'themeHex', 'instagram', 'whatsapp',
+          'website', 'googleReviewUrl', 'googleMapsUrl', 'stampEnabled',
+          'stampGoal', 'stampRewardText', 'updatedAt'
+        ]);
+      allow delete: if isValidId(shopId) && isVerifiedUser() && existing().ownerId == request.auth.uid;
+    }
+
+    // 9. Public Redemptions (/r/{tokenHash}) — Safe offer info by opaque token hash (get only, no list!)
+    match /publicRedemptions/{tokenHash} {
+      allow get: if isValidId(tokenHash);
+      allow list: if isVerifiedUser() && resource.data.ownerId == request.auth.uid;
+      allow create: if isValidId(tokenHash) && isVerifiedUser()
+        && isValidPublicRedemption(incoming(), tokenHash)
+        && incoming().createdAt == request.time;
+      allow update: if false;
+      allow delete: if false;
+    }
+
+    // 10. Single-Use Redemption Claims — Immutable, create-only if unclaimed
+    match /redemptionClaims/{tokenHash} {
+      allow get: if isValidId(tokenHash) && isSignedIn()
+        && (resource == null || resource.data.buyerUid == request.auth.uid);
+      allow list: if false;
+      allow create: if isValidId(tokenHash) && isVerifiedUser()
+        && !exists(/databases/$(database)/documents/redemptionClaims/$(tokenHash))
+        && exists(/databases/$(database)/documents/publicRedemptions/$(tokenHash))
+        && get(/databases/$(database)/documents/publicRedemptions/$(tokenHash)).data.shopId == incoming().shopId
+        && isValidRedemptionClaim(incoming(), tokenHash);
+      allow update: if false;
+      allow delete: if false;
+    }
+
+    // 11. Daily Stamp Claims — Max 1 stamp per buyer per shop per day
+    match /stampClaims/{claimKey} {
+      allow get: if isValidId(claimKey) && isSignedIn()
+        && (resource == null || resource.data.buyerUid == request.auth.uid);
+      allow list: if false;
+      allow create: if isValidId(claimKey) && isVerifiedUser()
+        && !exists(/databases/$(database)/documents/stampClaims/$(claimKey))
+        && isValidDailyStampClaim(incoming(), claimKey);
+      allow update: if false;
+      allow delete: if false;
+    }
+
+    // 12. Buyer Coupons & Stamps — Owned strictly by buyer
+    match /buyerCoupons/{couponKey} {
+      allow get: if isValidId(couponKey) && isSignedIn()
+        && (resource == null || resource.data.buyerUid == request.auth.uid);
+      allow list: if isSignedIn() && resource.data.buyerUid == request.auth.uid;
+      allow create: if isValidId(couponKey) && isVerifiedUser()
+        && isValidBuyerCoupon(incoming(), couponKey);
+      allow update: if isValidId(couponKey) && isVerifiedUser()
+        && resource.data.buyerUid == request.auth.uid
+        && isValidBuyerCoupon(incoming(), couponKey)
+        && incoming().buyerUid == existing().buyerUid
+        && incoming().shopId == existing().shopId
+        && incoming().diff(existing()).affectedKeys().hasOnly(['couponCode', 'offerTitle', 'expiresAtMs', 'stamps', 'updatedAt']);
+      allow delete: if false;
+    }
+  }
+}

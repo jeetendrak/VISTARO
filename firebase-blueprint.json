@@ -1,0 +1,209 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Authenticated merchant or buyer profile owned strictly by the user.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "displayName": { "type": "string", "maxLength": 120 },
+        "email": { "type": "string", "maxLength": 180 },
+        "photoURL": { "type": "string", "maxLength": 500 },
+        "defaultShopId": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "displayName", "email", "createdAt", "updatedAt"]
+    },
+    "Shop": {
+      "title": "Shop",
+      "description": "Private merchant shop configuration and Smart QR settings.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "shopId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "businessName": { "type": "string", "maxLength": 120 },
+        "tagline": { "type": "string", "maxLength": 180 },
+        "instagram": { "type": "string", "maxLength": 120 },
+        "phone": { "type": "string", "maxLength": 40 },
+        "website": { "type": "string", "maxLength": 250 },
+        "email": { "type": "string", "maxLength": 180 },
+        "facebook": { "type": "string", "maxLength": 160 },
+        "address": { "type": "string", "maxLength": 260 },
+        "googleReviewUrl": { "type": "string", "maxLength": 400 },
+        "googleMapsUrl": { "type": "string", "maxLength": 400 },
+        "stampGoal": { "type": "number" },
+        "stampEnabled": { "type": "boolean" },
+        "stampRewardText": { "type": "string", "maxLength": 140 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "shopId", "businessName", "createdAt", "updatedAt"]
+    },
+    "PublicShop": {
+      "title": "PublicShop",
+      "description": "Safe public projection rendered at /s/{shopId} for Smart QR scans (no private merchant PII).",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "maxLength": 128 },
+        "shopId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "businessName": { "type": "string", "maxLength": 120 },
+        "tagline": { "type": "string", "maxLength": 180 },
+        "themeHex": { "type": "string", "maxLength": 16 },
+        "instagram": { "type": "string", "maxLength": 120 },
+        "whatsapp": { "type": "string", "maxLength": 40 },
+        "website": { "type": "string", "maxLength": 250 },
+        "googleReviewUrl": { "type": "string", "maxLength": 400 },
+        "googleMapsUrl": { "type": "string", "maxLength": 400 },
+        "stampEnabled": { "type": "boolean" },
+        "stampGoal": { "type": "number" },
+        "stampRewardText": { "type": "string", "maxLength": 140 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "shopId", "businessName", "updatedAt"]
+    },
+    "CounterProject": {
+      "title": "CounterProject",
+      "description": "Saved counter stand builder configuration owned by the merchant.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "maxLength": 128 },
+        "shopId": { "type": "string", "maxLength": 128 },
+        "destinationType": { "type": "string", "maxLength": 40 },
+        "templateId": { "type": "string", "maxLength": 80 },
+        "themeId": { "type": "string", "maxLength": 60 },
+        "qrPattern": { "type": "string", "enum": ["square", "rounded", "dots"] },
+        "qrCenter": { "type": "string", "enum": ["none", "logo", "icon"] },
+        "qrInkMode": { "type": "string", "enum": ["auto", "black", "theme"] },
+        "qrFrame": { "type": "string", "enum": ["auto", "none", "border", "corners", "tag"] },
+        "headline": { "type": "string", "maxLength": 140 },
+        "subtext": { "type": "string", "maxLength": 220 },
+        "footer": { "type": "string", "maxLength": 140 },
+        "labelText": { "type": "string", "maxLength": 60 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "shopId", "destinationType", "templateId", "updatedAt"]
+    },
+    "LabelBatch": {
+      "title": "LabelBatch",
+      "description": "Merchant batch metadata for single-use parcel reward labels.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "maxLength": 128 },
+        "shopId": { "type": "string", "maxLength": 128 },
+        "batchId": { "type": "string", "maxLength": 128 },
+        "sizeId": { "type": "string", "maxLength": 40 },
+        "quantity": { "type": "number" },
+        "offerTitle": { "type": "string", "maxLength": 140 },
+        "giveCoupon": { "type": "boolean" },
+        "giveStamp": { "type": "boolean" },
+        "validDays": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "shopId", "batchId", "sizeId", "quantity", "createdAt"]
+    },
+    "PublicRedemption": {
+      "title": "PublicRedemption",
+      "description": "Safe offer lookup document keyed by opaque label token hash for /r/{token}.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "maxLength": 128 },
+        "shopId": { "type": "string", "maxLength": 128 },
+        "batchId": { "type": "string", "maxLength": 128 },
+        "tokenHash": { "type": "string", "maxLength": 128 },
+        "displayCode": { "type": "string", "maxLength": 24 },
+        "labelNumber": { "type": "number" },
+        "businessName": { "type": "string", "maxLength": 120 },
+        "themeHex": { "type": "string", "maxLength": 16 },
+        "offerTitle": { "type": "string", "maxLength": 140 },
+        "giveCoupon": { "type": "boolean" },
+        "giveStamp": { "type": "boolean" },
+        "validDays": { "type": "number" },
+        "whatsappReorder": { "type": "string", "maxLength": 40 },
+        "expiresAtMs": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "shopId", "batchId", "tokenHash", "displayCode", "businessName", "giveCoupon", "giveStamp", "validDays", "expiresAtMs", "createdAt"]
+    },
+    "RedemptionClaim": {
+      "title": "RedemptionClaim",
+      "description": "Immutable single-use claim record created atomically when a buyer redeems a parcel label.",
+      "type": "object",
+      "properties": {
+        "buyerUid": { "type": "string", "maxLength": 128 },
+        "shopId": { "type": "string", "maxLength": 128 },
+        "tokenHash": { "type": "string", "maxLength": 128 },
+        "couponCode": { "type": "string", "maxLength": 32 },
+        "stampGranted": { "type": "boolean" },
+        "claimedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["buyerUid", "shopId", "tokenHash", "couponCode", "stampGranted", "claimedAt"]
+    },
+    "DailyStampClaim": {
+      "title": "DailyStampClaim",
+      "description": "Deterministic daily stamp lock ({buyerUid}_{shopId}_{YYYY-MM-DD}) preventing stamp farming.",
+      "type": "object",
+      "properties": {
+        "buyerUid": { "type": "string", "maxLength": 128 },
+        "shopId": { "type": "string", "maxLength": 128 },
+        "dayKey": { "type": "string", "maxLength": 16 },
+        "tokenHash": { "type": "string", "maxLength": 128 },
+        "claimedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["buyerUid", "shopId", "dayKey", "tokenHash", "claimedAt"]
+    },
+    "BuyerCoupon": {
+      "title": "BuyerCoupon",
+      "description": "Buyer active coupon record per shop enforcing one coupon per buyer at a time.",
+      "type": "object",
+      "properties": {
+        "buyerUid": { "type": "string", "maxLength": 128 },
+        "shopId": { "type": "string", "maxLength": 128 },
+        "couponCode": { "type": "string", "maxLength": 32 },
+        "offerTitle": { "type": "string", "maxLength": 140 },
+        "expiresAtMs": { "type": "number" },
+        "stamps": { "type": "number" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["buyerUid", "shopId", "couponCode", "offerTitle", "expiresAtMs", "stamps", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{uid}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Private authenticated user profile."
+    },
+    "/users/{uid}/shops/{shopId}": {
+      "schema": { "$ref": "#/entities/Shop" },
+      "description": "Private merchant shop documents."
+    },
+    "/users/{uid}/shops/{shopId}/counterProjects/{projectId}": {
+      "schema": { "$ref": "#/entities/CounterProject" },
+      "description": "Saved counter stand projects."
+    },
+    "/users/{uid}/shops/{shopId}/labelBatches/{batchId}": {
+      "schema": { "$ref": "#/entities/LabelBatch" },
+      "description": "Generated parcel label batches."
+    },
+    "/publicShops/{shopId}": {
+      "schema": { "$ref": "#/entities/PublicShop" },
+      "description": "Public Smart QR landing page data (no private PII)."
+    },
+    "/publicRedemptions/{tokenHash}": {
+      "schema": { "$ref": "#/entities/PublicRedemption" },
+      "description": "Public offer metadata for opaque parcel label tokens (get only, no list)."
+    },
+    "/redemptionClaims/{tokenHash}": {
+      "schema": { "$ref": "#/entities/RedemptionClaim" },
+      "description": "Immutable single-use claim records (create once, never update or delete)."
+    },
+    "/stampClaims/{claimKey}": {
+      "schema": { "$ref": "#/entities/DailyStampClaim" },
+      "description": "Daily stamp anti-abuse lock per buyer per shop per day."
+    },
+    "/buyerCoupons/{couponKey}": {
+      "schema": { "$ref": "#/entities/BuyerCoupon" },
+      "description": "Buyer loyalty coupon & stamp ledger per shop."
+    }
+  }
+}

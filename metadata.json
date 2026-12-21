@@ -1,0 +1,6 @@
+{
+  "name": "VISTARO",
+  "description": "QR-powered business growth and customer engagement platform for counter stands, Smart QR hubs, and single-use parcel reward labels.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

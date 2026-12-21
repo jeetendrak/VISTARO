@@ -1,0 +1,1666 @@
+# MASTER BUILD PROMPT — VISTARO
+## Exact UI and Functionality Reconstruction of the Engage / NextBiz QR Platform
+
+You are acting as a senior SaaS product architect, UI/UX reconstruction specialist, React and TypeScript engineer, Firebase backend architect, security engineer, and QA automation engineer.
+
+Your task is to BUILD a complete, production-ready web application that faithfully recreates the application shown in the attached reference walkthrough video.
+
+This is not a request for a design concept, prototype, generic dashboard, landing page, or simplified alternative.
+
+I require a highly accurate recreation of the reference application's:
+
+- Complete user interface and visual design.
+- Navigation structure and menus.
+- All visible templates and template-selection behaviour.
+- Every visible configuration and styling option.
+- All workflows and step transitions.
+- Live QR previews.
+- QR-generation functionality.
+- Print layouts and downloadable files.
+- Google sign-in.
+- Unique parcel label generation and redemption workflow.
+- Backend data persistence and security.
+
+Every visible control must perform its intended function.
+
+Do not provide a plan and stop. Implement the complete application.
+
+---
+
+# 1. SOURCE OF TRUTH: REFERENCE VIDEO
+
+The attached MP4 walkthrough is the primary product specification.
+
+Before implementation, analyse the entire video, including its audio narration.
+
+The video demonstrates the reference application branded Engage by NextBiz Studio.
+
+IMPORTANT:
+
+1. Review the video from beginning to end.
+2. Listen to and transcribe the voice-over.
+3. Identify every screen, menu, tab, popup, option, template, configuration, button, and transition.
+4. Record timestamps for important interactions.
+5. Identify the default values, selected states, disabled states, loading states, and validation behaviour.
+6. Build a complete inventory of all visible templates.
+7. Reconstruct the relationship between each input and the resulting preview.
+8. Identify all printing and downloading behaviours.
+9. Do not disregard information spoken in the voice-over.
+10. Where the narration explains a behaviour that is not obvious visually, use that information in the implementation.
+
+If a feature is visible but its complete behaviour cannot be established from the video, investigate the available context and implement the most faithful reasonable behaviour. Record any genuinely unresolved assumptions instead of inventing claims about the reference.
+
+Do not use the video as a flattened background or screenshot-based mockup.
+
+Rebuild the application as genuine, editable, reusable software components.
+
+Every template must be rendered dynamically. All text, logos, QR codes, colours, settings and preview elements must respond to user input.
+
+# 2. PRODUCT IDENTITY
+
+Product name: VISTARO
+
+Brand positioning: QR-powered business growth and customer engagement platform.
+
+Tagline: Scan. Connect. Expand.
+
+Use VISTARO in place of the reference application's product branding and logo.
+
+Preserve the reference's visual layout, hierarchy, component styling, navigation and user experience. Only replace the source product's branding and attribution with VISTARO branding.
+
+Use a clean typographic VISTARO wordmark until a final brand asset is supplied.
+
+Do not alter the actual merchant's business name, uploaded logo or other merchant-provided content.
+
+# 3. TECHNOLOGY AND PROJECT ARCHITECTURE
+
+Build using:
+
+Frontend:
+- React.
+- TypeScript.
+- Vite.
+- Modern modular component architecture.
+- Responsive CSS.
+- Firebase modular JavaScript SDK.
+- Client-side state management with reliable persistence.
+
+Backend:
+- Firebase Authentication.
+- Cloud Firestore.
+- Firebase Storage.
+- Firebase Cloud Functions.
+- Firebase App Check.
+- Firebase Security Rules.
+
+QR and graphics:
+- A proper QR-code generation library.
+- SVG-based template rendering wherever possible.
+- High-resolution PDF and PNG generation.
+- Reliable font embedding and print-safe rendering.
+
+Use the latest stable, mutually compatible packages supported by the generated project. Avoid unnecessary dependencies.
+
+The entire application must be maintainable, modular, type-safe and suitable for future development.
+
+# 4. FIREBASE PROJECT — MANDATORY
+
+Use this existing Firebase project:
+
+Project ID: mybiz-007
+
+Firebase Console:
+https://console.firebase.google.com/project/mybiz-007/overview
+
+This must be the actual backend project, not a newly created sample project.
+
+Before configuring Firebase:
+
+1. Verify the actual Firebase project ID.
+2. Determine whether a Firebase Web App is already registered.
+3. Inspect the available authentication providers.
+4. Verify Cloud Firestore availability.
+5. Verify Firebase Storage availability.
+6. Verify Cloud Functions availability and billing requirements.
+7. Check authorised domains and Google authentication configuration.
+8. Do not overwrite existing project configuration without checking it first.
+
+Use the actual Web App configuration belonging to mybiz-007.
+
+Do not invent Firebase configuration values.
+
+Create a `.env.example` with the required configuration names:
+
+VITE_FIREBASE_API_KEY=
+VITE_FIREBASE_AUTH_DOMAIN=
+VITE_FIREBASE_PROJECT_ID=mybiz-007
+VITE_FIREBASE_STORAGE_BUCKET=
+VITE_FIREBASE_MESSAGING_SENDER_ID=
+VITE_FIREBASE_APP_ID=
+VITE_FIREBASE_APP_CHECK_SITE_KEY=
+
+The actual public Firebase configuration must be obtained from the registered Web App. Do not ask me to provide a service-account JSON file or administrator credentials to the browser application.
+
+## Firebase Authentication
+
+Implement Google authentication through Firebase Authentication.
+
+Requirements:
+
+- Continue with Google button.
+- Google popup or redirect sign-in.
+- Correct account selection and authentication handling.
+- Maintain authenticated sessions securely.
+- Logout.
+- Restore authentication state after reload.
+- Display the authenticated account where appropriate.
+- Handle cancellation, expired sessions and authentication errors.
+- Prevent unauthenticated users from accessing private merchant resources.
+
+Follow the reference's distinction between local/sample creation and authenticated operations:
+
+- Static counter-stand drafts should be usable without an account.
+- Preserve local draft functionality.
+- Google sign-in should enable private account storage and the account-dependent features.
+- Parcel label generation for a merchant's actual shop and unique codes must require authentication.
+
+Never implement your own password database. Firebase Authentication manages user credentials.
+
+## Firestore
+
+Store user-owned data with strict user ownership.
+
+Suggested structure:
+
+users/{uid}
+
+users/{uid}/shops/{shopId}
+
+users/{uid}/shops/{shopId}/counterProjects/{projectId}
+
+users/{uid}/shops/{shopId}/labelBatches/{batchId}
+
+users/{uid}/shops/{shopId}/settings/{settingsId}
+
+Create additional collections only where necessary.
+
+Separate publicly accessible QR landing-page information from private merchant information and redemption records.
+
+Sensitive label-code records must not be readable or writable directly by ordinary browser clients. Handle them through authenticated Cloud Functions.
+
+Implement secure Firestore rules with default-deny behaviour and strict ownership checks.
+
+## Firebase Storage
+
+Use Storage for merchant-uploaded logos and approved assets.
+
+Requirements:
+
+- User-specific storage paths.
+- File-size limits.
+- PNG, JPG and SVG support.
+- Validate file types rather than trusting extensions.
+- Sanitize SVG uploads before rendering.
+- Prevent unauthorised users from accessing private files.
+- Support replacing and deleting a logo.
+- Use authenticated access controls.
+
+## Cloud Functions
+
+Implement server-side functions for:
+
+- Creating unique parcel label batches.
+- Issuing unique label codes.
+- Fetching safe public offer information.
+- Validating a redemption.
+- Redeeming a label atomically.
+- Applying coupon and stamp rules.
+- Preventing code reuse.
+- Maintaining redemption records.
+
+Use server-side validation and Firestore transactions.
+
+Do not trust client-supplied prices, offer values, code statuses, user IDs or redemption decisions.
+
+## Security requirements
+
+This application will handle business information, contact details, QR destinations, offers, logo uploads and customer redemption information.
+
+Security is mandatory.
+
+- No passwords in Firestore.
+- No Firebase Admin credentials in frontend code.
+- No service-account JSON in the repository.
+- No private API keys in frontend JavaScript.
+- No Gemini API key in publicly accessible code.
+- No secrets in console logs.
+- No tokens, credentials or customer personal data in public URLs.
+- Do not expose other merchants' records.
+- Do not allow customers to modify merchant offers.
+- No unrestricted Firestore or Storage rules.
+- Implement server-side authorization for privileged actions.
+- Validate and sanitize all user-generated inputs.
+- Add rate limits to code-generation and redemption endpoints.
+- Protect abuse-sensitive endpoints with App Check.
+- Use generic user-facing errors rather than exposing database or server internals.
+
+Firebase web configuration is project-identification configuration, not an administrator password. Use the Firebase-provisioned client configuration with suitable API restrictions. Security must come from Firebase Authentication, Security Rules, App Check and server-side authorization.
+
+Never place a secret in a `VITE_` environment variable.
+
+Use Secret Manager or appropriate server-side configuration for private function credentials.
+
+# 5. VISUAL DESIGN — STRICT RECONSTRUCTION
+
+The reference uses a distinctive light, clean interface.
+
+Do not replace it with a typical SaaS dashboard or a generic admin template.
+
+Reproduce the reference closely.
+
+## Colour palette
+
+Use the actual video as the colour reference.
+
+The following initial design tokens are approximate starting points; refine them by sampling the source video:
+
+- Main page background: #F6FBF7
+- Main cards: #FFFFFF
+- Secondary surfaces: #F0F5F1
+- Pale mint surfaces: #EAF7F0
+- Primary forest/emerald green: sample from the reference's primary buttons.
+- Dark green: sample from selected buttons and active elements.
+- Main text: near-black charcoal.
+- Secondary text: muted grey-green.
+- Borders: very light grey-green.
+- Success indicators: green.
+- Warning indicators: soft yellow.
+- Error indicators: restrained red.
+
+Do not introduce an unrelated colour scheme.
+
+## Design characteristics
+
+Reproduce:
+
+- Light mint page background.
+- White main content cards.
+- Rounded cards and controls.
+- Subtle, thin borders.
+- Soft shadows only where shown.
+- Deep-green primary buttons.
+- Pale mint selected states.
+- Rounded filter chips and selection pills.
+- Clean sans-serif typography.
+- Large clear headings.
+- Compact but readable descriptions.
+- Spacious forms and sections.
+- Consistent margins and spacing.
+- Small, restrained icons.
+- Consistent active-navigation indicators.
+
+Avoid:
+
+- Dark dashboard themes.
+- Oversized gradients.
+- Excessive animations.
+- Unnecessary illustrations.
+- Glassmorphism.
+- Randomly coloured cards.
+- Excessively large buttons.
+- Generic dashboard layouts.
+
+The desktop experience must closely match the 1920 × 1080 reference.
+
+Responsive layouts must preserve all functionality on smaller screens without removing options.
+
+# 6. MAIN APPLICATION SHELL
+
+Recreate the main navigation and layout.
+
+## Header
+
+Include the following navigation:
+
+Design
+Brand
+Details
+Look
+Words
+Print
+
+Include the product mode selector:
+
+- Counter stand
+- Parcel labels
+- New badge on Parcel labels, as displayed in the reference.
+
+The selected mode must be visually highlighted.
+
+Clicking Counter stand opens the counter stand builder.
+
+Clicking Parcel labels opens the parcel label builder.
+
+## Left navigation rail
+
+Recreate the narrow vertical icon navigation visible in the reference.
+
+Use corresponding icons for the active workspace and its steps.
+
+For Counter Stand:
+
+- QR/product home.
+- Design.
+- Brand.
+- Details.
+- Look.
+- Words.
+- Print/preview.
+- History or reset control.
+- Google sign-in/account control.
+
+For Parcel Labels:
+
+- QR/product home.
+- Size.
+- Design.
+- Text.
+- Offer.
+- Print.
+- Google sign-in/account control.
+
+Active icons must have the same green highlighted treatment as the reference.
+
+Add appropriate accessible tooltips.
+
+Do not create visually attractive but non-functional icons.
+
+## Persistent preview area
+
+The Counter Stand builder must have a persistent right-hand live print preview.
+
+The Parcel Labels builder must have a right-hand preview panel.
+
+The preview must update immediately when the user changes any relevant field or selection.
+
+It must not be a static sample image.
+
+# 7. WORKFLOW A — COUNTER STAND BUILDER
+
+Build the complete six-step workflow.
+
+The order must be:
+
+1. Design.
+2. Brand.
+3. Details.
+4. Look.
+5. Words.
+6. Print.
+
+Maintain the bottom navigation bar with:
+
+- Back.
+- Current step name and number.
+- Progress indicators.
+- Next button.
+- Next-step title.
+- Arrow-key step navigation where demonstrated.
+
+Do not allow a user to skip mandatory information without appropriate validation.
+
+Preserve partially completed work when navigating backwards or forwards.
+
+## STEP 1 — DESIGN
+
+Page heading:
+
+Pick your stand design
+
+Supporting text:
+
+Choose what the scan does and your kind of shop, then a design you like. Your name, logo and details go in next.
+
+Show the design count indicator, as seen in the reference.
+
+The reference displays 79 designs in all.
+
+### A. QR destination selectors
+
+Reproduce the horizontal selectable action pills.
+
+Visible destination types include:
+
+- Smart QR.
+- UPI payment.
+- Google review.
+- Instagram follow.
+- Google Maps location.
+- WhatsApp chat.
+- Guest WiFi.
+- Website or any link.
+
+Preserve the displayed count badges where the reference shows them.
+
+Smart QR displays its Free sign-in indicator.
+
+When the user changes the QR destination type, update the template section and preview appropriately.
+
+### B. Business category selector
+
+Recreate the scrollable horizontal shop-category chips.
+
+Visible categories include:
+
+- All shops.
+- Café.
+- Restaurant.
+- Bakery & sweets.
+- Salon & spa.
+- Nail studio.
+- Clinic & pharmacy.
+- Gym & yoga.
+- Boutique & fashion.
+- Jeweller.
+- Kirana & grocery.
+- Hotel & stay.
+- Interior & studio.
+- Repairs.
+
+Inspect the entire reference video and include every additional visible category.
+
+The arrow controls must scroll the category list.
+
+### C. Template categories
+
+Include:
+
+- All.
+- Cute.
+- Premium.
+- Modern.
+- Minimal.
+- Bold.
+
+Every filter must work.
+
+### D. Template gallery
+
+Recreate the reference's card-based template gallery.
+
+The screenshot and video show examples including:
+
+- Shop Front.
+- Editorial.
+- Velvet Night.
+- Clean White.
+- Collect stamps, get rewarded.
+- Everything about us, in one scan.
+- Find us everywhere with one scan.
+- Scan once, find us everywhere.
+- Your Business.
+- Guest WiFi design variations.
+
+Use the complete walkthrough to inventory every other visible template.
+
+Templates must be genuine, individual designs, not duplicated cards with different names.
+
+Each template should have:
+
+- Its own artwork and layout.
+- Appropriate heading and typography.
+- Relevant QR placement.
+- Suitable business category.
+- Style designation.
+- Design description when visible.
+- Correct selection behaviour.
+
+Selecting a template must immediately:
+
+1. Highlight the selected card.
+2. Update the live preview.
+3. Apply the template's colour/design defaults.
+4. Preserve the QR destination configuration.
+5. Carry the selected design into the subsequent steps.
+
+The template gallery must be searchable or filterable if those controls are present in the reference.
+
+Do not invent an additional menu not shown in the source.
+
+# 8. STEP 2 — BRAND
+
+Page heading:
+
+Brand & Contact
+
+Supporting text:
+
+Your name, logo and contact rows for the templates. Everything stays private.
+
+Create the following form fields in the same two-column layout shown in the video.
+
+### Business details
+
+- Business name.
+- Tagline (optional).
+- Upload logo.
+
+Logo formats:
+
+- PNG.
+- JPG.
+- SVG.
+
+The uploaded logo should replace the default business-name treatment wherever the selected template supports it.
+
+### Contact rows
+
+Provide:
+
+- Instagram.
+- Phone / WhatsApp.
+- Website.
+- Email.
+- Facebook.
+- Address.
+
+These fields are optional.
+
+Preserve the reference's behaviour of leaving empty rows out of the generated design.
+
+Where relevant, allow Instagram, phone and website details entered in the QR destination configuration to populate the corresponding fields.
+
+Implement proper validation for phone numbers, URLs and email addresses.
+
+Ensure the preview responds immediately.
+
+# 9. STEP 3 — DETAILS / YOUR SHOP PAGE
+
+Recreate the intermediate information screen:
+
+Heading:
+
+One QR for your whole shop
+
+Key benefit statements:
+
+- Stamp card that brings customers back.
+- Reviews, Instagram, directions on one page.
+- Change anything later, never reprint.
+
+Show the stamp-card illustration with a six-stamp reward visual.
+
+Include Continue with Google.
+
+Explain the free/local mode where appropriate.
+
+### Smart QR functionality
+
+Create a mobile-friendly landing page accessible through the printed QR code.
+
+It must be able to display the merchant's supported actions, such as:
+
+- Digital stamp card.
+- Google review.
+- Instagram.
+- WhatsApp chat.
+- Directions.
+- Website.
+- Other enabled merchant actions.
+
+Each action should only appear when the relevant destination has been configured.
+
+The merchant must be able to change destinations later without replacing the QR code.
+
+Use a permanent resolver URL or stable QR landing-page identifier for saved Smart QR projects.
+
+Do not embed a temporary session URL in a permanent print-ready QR code.
+
+The Smart QR mobile page must work on Android and iOS browsers.
+
+# 10. STEP 4 — LOOK
+
+Page heading:
+
+QR Look & Style
+
+Supporting text:
+
+Keep it scannable: pattern, centre badge, ink colour, scan frame and stand colours.
+
+Include the Scan-tested presets indicator.
+
+Create the following controls.
+
+## A. Pattern shape
+
+- Square.
+- Rounded.
+- Dots.
+
+## B. Centre logo
+
+- None.
+- Logo.
+- Icon.
+
+## C. QR ink colour
+
+- Auto.
+- Black.
+- Theme.
+
+## D. Scan frame
+
+- Auto.
+- None.
+- Border.
+- Corners.
+- Tag.
+
+## E. Stand colours
+
+Reproduce the complete visible preset palette:
+
+1. Clean white.
+2. Teal.
+3. Blush pink.
+4. Ivory.
+5. Charcoal.
+6. Coral.
+7. Royal blue.
+8. Forest.
+9. Maroon.
+10. Night & gold.
+11. Insta pink.
+12. WhatsApp green.
+13. Google blue.
+14. Candy pink.
+15. Mint.
+16. Lavender.
+17. Olive sage.
+18. Rose.
+19. Sea green.
+20. Emerald.
+21. Linen.
+22. Cobalt.
+23. Matcha.
+24. Cherry.
+25. Terracotta.
+26. Navy.
+27. Amber.
+28. Graphite & mint.
+29. Cafe kraft.
+30. Signal yellow.
+
+Every selection must affect the actual generated QR or stand design.
+
+### QR quality requirement
+
+QR styling must never compromise scanning.
+
+Implement:
+
+- Suitable error correction.
+- Adequate quiet zone.
+- Sufficient foreground/background contrast.
+- Adequate QR dimensions.
+- Readable output at intended print sizes.
+- Logo-safe central placement.
+- Validation that the actual QR can be decoded.
+
+Do not use an attractive but unscannable decorative QR.
+
+If a selected combination is not sufficiently scannable, display a warning and recommend a safe alternative.
+
+# 11. STEP 5 — WORDS
+
+Page heading:
+
+QR + Text Set Blocks
+
+Supporting text:
+
+Toggle blocks and edit the stand copy.
+
+Create the modular controls visible in the reference:
+
+- Brand logo / name.
+- Rating / badge.
+- Short link.
+- Contact rows.
+- NFC tap mark.
+
+Controls that are not applicable to a template may be disabled consistently with the reference.
+
+Provide editable text fields.
+
+### Standee headline
+
+Default:
+
+Everything about us, in one scan
+
+### Subtext / instruction
+
+Default:
+
+Stamp card, reviews, chat and directions on one page
+
+### Footer line
+
+Default:
+
+Scan the QR code with your phone camera
+
+### Label
+
+Default:
+
+Scan us
+
+The label section should show the currently selected QR destination type, such as Smart QR.
+
+All copy must be editable.
+
+Every change must immediately update the preview.
+
+Preserve sensible character limits so that the selected layout does not become distorted.
+
+# 12. STEP 6 — PRINT
+
+Page heading:
+
+Print & Download
+
+Display the live print preview and print/download options.
+
+The reference shows these export choices:
+
+## A. Print 4×6-inch Standee PDF
+
+Implement a real PDF export.
+
+Reference specification:
+
+- 4 × 6-inch final standee.
+- 0.125-inch bleed.
+- 300 DPI.
+- Print-ready composition.
+- Correct safe margins.
+- Correct QR placement.
+- Accurate fonts and colours.
+
+The reference displays a 4.25 × 6.25-inch document including bleed.
+
+## B. A4 — 2 cards
+
+Generate a genuine A4 PDF with two correctly sized cards.
+
+Include print guidance:
+
+Print at 100%, not Fit to page.
+
+## C. PNG 300 DPI
+
+Generate a true 300 DPI export.
+
+Reference dimensions:
+
+1200 × 1800 pixels.
+
+The actual exported image must contain the current selected template, QR and merchant details.
+
+## D. Print & Standee Checklist
+
+Recreate the checklist shown in the reference.
+
+Include:
+
+- QR destinations.
+- QR print size.
+- QR contrast ratio.
+- Error correction.
+- Bleed and safe margin.
+- Standee hardware fit.
+- Business name.
+
+Each item must be dynamically validated.
+
+Use green checks for passed validations, warnings for incomplete items and suitable corrective guidance.
+
+Example reference specifications include:
+
+- QR print size: approximately 3.4 cm.
+- Scan distance guidance.
+- Error correction: Quartile (25%).
+- Bleed and safe margin: 0.125 inch.
+- Standee hardware fit: 4 × 6-inch acrylic.
+
+Calculate values using the actual selected design and print dimensions.
+
+Do not falsely mark incomplete QR destinations as ready.
+
+## E. Print formats
+
+Recreate the visible format cards:
+
+1. QR Standee PDF — Acrylic tabletop insert.
+2. Parcel Box PDF — Sticker on delivery bags.
+3. Counter Review Card — Tap and scan desk card.
+4. Storefront Decal — Door and glass sticker.
+5. Blank QR + Text Set.
+
+Preserve the availability labels and statuses seen in the source video.
+
+Do not advertise a future/coming-soon format as an existing completed download unless it has genuinely been implemented.
+
+## F. Before you print many
+
+Recreate the three advice/checklist items:
+
+- Scan the preview on two phones (Android and iPhone). For UPI, also scan using GPay or PhonePe.
+- At the print shop ask for 300 gsm matte card, cut to 4 × 6 inches.
+- Slide it into a 4 × 6-inch acrylic stand and put it where people wait or pay.
+
+Every download button must produce a real file.
+
+Do not generate blank, placeholder or sample PDFs when the user has configured actual QR destinations.
+
+# 13. RIGHT-HAND LIVE PREVIEW
+
+This component is a crucial part of the application.
+
+Keep it visible throughout the Counter Stand workflow.
+
+It must reproduce:
+
+- Live Print Preview heading.
+- Print size and aspect ratio.
+- Selected QR type.
+- Current selected template.
+- Merchant logo and branding.
+- QR code.
+- Headline and subtext.
+- Footer.
+- Selected colour.
+- Current scan frame.
+- A print preview of the actual composition.
+
+Include the reference's export buttons beneath the preview.
+
+For example:
+
+- Print 4×6" Standee PDF.
+- A4 · 2 cards.
+- PNG 300 DPI.
+
+Where the source shows a fill/required-data status, reproduce that status.
+
+The preview must always reflect the real saved state.
+
+# 14. WORKFLOW B — PARCEL LABELS BUILDER
+
+Create the separate Parcel Labels workflow.
+
+The reference route is represented by the `/parcel` path.
+
+It has five steps:
+
+1. Size.
+2. Design.
+3. Text.
+4. Offer.
+5. Print.
+
+Preserve the independent top navigation for this mode.
+
+The bottom navigation must show:
+
+- Back.
+- Step number and name.
+- Progress indicator.
+- Next button.
+- Appropriate validation before advancing.
+
+The right preview panel must include:
+
+- One label.
+- Full sheet.
+
+Both preview modes must work.
+
+# 15. PARCEL STEP 1 — LABEL SIZE
+
+Page heading:
+
+Label size
+
+Supporting text:
+
+Pick what your printer uses. Every label gets its own code that works once: your buyer scans it, signs in with Google and gets your offer.
+
+Implement these exact options:
+
+### Option 1: 10 per sheet
+
+- 99 × 57 mm.
+- A4 sticker sheet.
+
+### Option 2: 21 per sheet
+
+- 63.5 × 38 mm.
+- A4 sticker sheet.
+
+### Option 3: A6 thank-you card
+
+- 105 × 148 mm.
+- Four per A4 sheet.
+- Plain paper.
+
+### Option 4: 4 × 6 inch thermal
+
+- 100 × 150 mm.
+- Thermal roll.
+
+### Option 5: 4 × 2 inch thermal
+
+- 100 × 50 mm.
+- Thermal roll.
+
+### Option 6: Custom size
+
+- Any width.
+- Any height.
+- One label per page.
+
+For custom size, provide actual editable width and height fields.
+
+Validate units and prevent zero, negative and unreasonable dimensions.
+
+### Printer information
+
+Recreate the reference's information cards:
+
+Printer:
+Any inkjet or laser printer.
+
+Paper:
+A4 sticker sheets with the correct label specifications.
+
+Per page:
+Correct number of labels on each A4 sheet.
+
+Add the guidance for small Bluetooth label printers.
+
+Do not claim untested printer compatibility.
+
+# 16. PARCEL STEP 2 — DESIGN
+
+Page heading:
+
+Look of the label
+
+Supporting text:
+
+Black and white prints sharp on any printer. Colour adds one brand colour.
+
+### Print in
+
+- Black & white.
+- Colour.
+
+### On the label
+
+Create three selectable layout cards:
+
+1. Just the QR — Nothing to type.
+2. Short text — Thank-you + offer.
+3. Full text — Logo, name, offer.
+
+### Extras
+
+Implement these toggles:
+
+- Logo.
+- Shop name.
+- Code under QR.
+- Label number.
+- Made with NextBiz (or appropriate VISTARO branding).
+
+Preserve disabled/selected behaviour as demonstrated.
+
+A code under the QR should allow a buyer to manually type the code if the camera does not scan it.
+
+The label number should help a merchant match a label to an order.
+
+Every design choice must immediately update the label preview.
+
+# 17. PARCEL STEP 3 — TEXT
+
+Page heading:
+
+Words on the label
+
+Supporting text:
+
+Short words print best. Pick one below or write your own.
+
+## A. Thank-you line
+
+Include a Show it toggle.
+
+Offer these presets:
+
+- Thank you for ordering!
+- Thanks for shopping with us.
+- Packed with love for you.
+- Your order is here!
+
+Include an editable Your words input.
+
+## B. Offer line
+
+Include a Show it toggle.
+
+Offer these presets:
+
+- From my coupon.
+- Scan to save on your next order.
+- Scan for a surprise on your next order.
+- Scan to collect a stamp.
+
+Include an optional custom text field.
+
+Default example:
+
+Scan for 10% off your next order
+
+Include the reference's Remove all text, just the QR behaviour.
+
+All wording must update the preview.
+
+# 18. PARCEL STEP 4 — OFFER / WHAT THE BUYER GETS
+
+Page heading:
+
+What the buyer gets
+
+Supporting text:
+
+One coupon per buyer at a time, and at most one stamp a day, so labels cannot be farmed.
+
+## A. Next-order coupon
+
+Include a Give a coupon toggle.
+
+Provide these choices:
+
+- 10% off your next order.
+- ₹50 off your next order.
+- Free gift with your next order.
+- Free delivery on your next order.
+
+Include a custom coupon description.
+
+Include a Valid for (days) field.
+
+Validate that the validity is a positive number within a reasonable permitted range.
+
+## B. Stamp card
+
+Include:
+
+1 stamp on the card
+
+This must be a functioning toggle.
+
+## C. WhatsApp number for reorders
+
+Optional telephone field.
+
+The buyer should receive an Order again on WhatsApp button with their coupon code prefilled when this option is configured.
+
+Validate the phone number and generate a safe WhatsApp deep link.
+
+## D. Buyer experience
+
+Recreate the three-step explanation:
+
+1. Scans the label — With the phone camera. No app to install.
+2. Signs in with Google — One tap. That label's code is then used up.
+3. Gets your offer — Correct coupon and stamp information.
+
+## E. Anti-abuse rules
+
+Enforce all of the following on the server:
+
+- Each label has an individual unique code.
+- A label code may only be redeemed once.
+- A successfully redeemed label cannot be reused.
+- One coupon per buyer at a time.
+- Maximum one stamp per buyer per day.
+- Coupon validity must be enforced.
+- Duplicate simultaneous redemption attempts must not both succeed.
+- A customer cannot modify the offer.
+- A customer cannot manually mark their own label as redeemed.
+
+Implement atomic transactions and secure validation.
+
+# 19. PARCEL STEP 5 — CHECK & PRINT
+
+Page heading:
+
+Check & print
+
+Supporting text:
+
+Check your label, then make and download it on the right.
+
+Display the editable summary:
+
+- Size.
+- Design.
+- Text.
+- Offer.
+
+Include a Change link for each section that navigates back to the corresponding step without losing data.
+
+### How to print
+
+Recreate these instructions:
+
+1. Each page of the PDF is one label of the size you set.
+2. Set the same paper size in your printer settings.
+3. Print at 100% / Actual size. Never Fit to page.
+4. Print one label first, scan it with your phone, then print the rest.
+
+Include a Guide PDF download option.
+
+Include the Make labels on the right action.
+
+### Actual label generation
+
+This is not a sample-label-only feature.
+
+Implement real batch generation.
+
+Each generated label must have:
+
+- A unique code.
+- A valid QR.
+- The shop identifier.
+- The relevant offer.
+- Validity information.
+- A unique redemption status.
+- Optional printed label number.
+
+The reference mentions a free batch of up to 50 labels for signed-in users. Preserve that initial free limit.
+
+Do not silently generate invalid or duplicated codes.
+
+# 20. UNIQUE CODE GENERATION AND REDEMPTION ARCHITECTURE
+
+This part is especially important.
+
+Do not generate codes only in frontend JavaScript.
+
+Use a server-side Cloud Function to generate securely random, high-entropy identifiers.
+
+Store only the appropriate protected representation of code credentials in private Firestore records.
+
+Each QR code should point to a stable customer-facing redemption route, for example:
+
+`/r/{opaqueToken}`
+
+The opaque token must not expose the merchant's private database structure or credentials.
+
+## Redemption flow
+
+1. Customer scans the QR.
+2. Application opens the corresponding redemption route.
+3. Retrieve only the safe offer information.
+4. Ask the customer to continue with Google.
+5. Verify the customer's Firebase identity.
+6. Call the secure redemption function.
+7. Verify the token, validity, merchant, offer and redemption status.
+8. Check one-coupon-per-buyer restrictions.
+9. Check the daily stamp restriction.
+10. Redeem atomically.
+11. Mark that token as consumed.
+12. Record the redemption.
+13. Display the buyer's successful offer.
+14. Prevent subsequent use of that code.
+
+If a transaction fails, show a clear reason without exposing internal data.
+
+Design the process to prevent race conditions and repeated scanning.
+
+The customer must never be able to alter the offer by changing URL parameters or browser data.
+
+# 21. TEMPLATE ENGINE
+
+Use a data-driven template system.
+
+Do not hard-code template cards independently throughout the React application.
+
+Create a reusable template registry containing:
+
+- Template ID.
+- Template name.
+- Destination type.
+- Business categories.
+- Design family.
+- Template artwork/component.
+- Default headline.
+- Default subtext.
+- Default footer.
+- Default palette.
+- QR position.
+- Logo position.
+- Text visibility.
+- Print dimensions.
+- Supported features.
+
+All templates should use common rendering components.
+
+The same template should support dynamic merchant content.
+
+Changing templates must not destroy the user's saved business details or QR destinations.
+
+Keep the visual output consistent with the reference.
+
+# 22. QR CODE DESTINATION FUNCTIONALITY
+
+Every destination selector must have its own properly validated input requirements.
+
+Implement:
+
+Smart QR:
+Multiple-action landing page with enabled merchant services.
+
+UPI payment:
+Support valid UPI payment URIs and the necessary payee details.
+
+Google review:
+Accept and validate the merchant's Google review destination.
+
+Instagram follow:
+Accept and validate the Instagram profile URL.
+
+Google Maps location:
+Accept a Google Maps link or appropriately validated location destination.
+
+WhatsApp chat:
+Generate a valid WhatsApp conversation link.
+
+Guest WiFi:
+Generate a standard WiFi QR containing the correct network and authentication details.
+
+Website or any link:
+Validate the destination URL and support HTTPS destinations.
+
+Additional destinations discovered in the video must be included.
+
+Do not create a button that appears operational but has no working destination logic.
+
+Do not save WiFi passwords to an unnecessary public database. Keep guest-mode WiFi credentials local unless the authenticated merchant explicitly chooses private storage.
+
+# 23. APPLICATION STATE AND AUTOSAVE
+
+The application must preserve its state correctly.
+
+Requirements:
+
+- Live state updates.
+- Form persistence between steps.
+- Safe local draft persistence before sign-in.
+- Firebase persistence for authenticated merchants.
+- Draft restoration on reload.
+- Template selection preservation.
+- Logo persistence.
+- Preview regeneration.
+- Correct back/next navigation.
+- No accidental loss of form data.
+- Clear saved/saving/error indicators.
+
+Use a reliable state model rather than separate, conflicting copies of form data.
+
+Use debounced autosaving where appropriate.
+
+Do not overwrite a newer server revision with an old local draft.
+
+# 24. PRINT AND PDF ENGINE
+
+Use accurate physical page dimensions.
+
+The print engine must support:
+
+- 4 × 6-inch standee PDF including the stated bleed.
+- Two-card A4 PDF.
+- 300 DPI PNG.
+- Parcel A4 layouts.
+- 10-label sheets.
+- 21-label sheets.
+- A6 layouts.
+- 4 × 6-inch thermal.
+- 4 × 2-inch thermal.
+- Custom label dimensions.
+
+Implement correct page dimensions, margins, label spacing and positioning.
+
+Do not scale the QR code or text incorrectly.
+
+Keep QR codes vector-based when possible.
+
+Use the appropriate embedded font and safe-print boundaries.
+
+For parcel labels, support both single-label and full-sheet preview.
+
+Use the actual selected size when generating files.
+
+Provide meaningful download filenames, such as:
+
+`VISTARO-Counter-Stand.pdf`
+
+`VISTARO-A4-Two-Cards.pdf`
+
+`VISTARO-Label-Batch.pdf`
+
+`VISTARO-Preview-300DPI.png`
+
+Do not pretend a PDF has been printed. The application generates downloadable print-ready files.
+
+# 25. ACCESSIBILITY AND USER EXPERIENCE
+
+Preserve the reference's clean visual appearance while implementing:
+
+- Keyboard navigation.
+- Visible focus indicators.
+- Accessible form labels.
+- Proper button states.
+- Tooltips.
+- Screen-reader-friendly controls.
+- Clear validation messages.
+- Responsive controls.
+- Loading states.
+- Error states.
+- Success feedback.
+- Confirmation for destructive operations.
+
+Every icon-only button must have an accessible name.
+
+# 26. ERROR HANDLING
+
+Implement proper error handling for:
+
+- Firebase connection failures.
+- Authentication errors.
+- Invalid merchant details.
+- Invalid URLs.
+- QR generation errors.
+- Logo uploads.
+- Failed autosaves.
+- Failed downloads.
+- PDF generation.
+- Duplicate code generation.
+- Expired codes.
+- Already redeemed codes.
+- Network interruptions.
+- Permission errors.
+
+Do not show raw stack traces, credentials or internal Firebase error payloads to ordinary users.
+
+Use useful corrective messages.
+
+# 27. PROJECT STRUCTURE
+
+Create a clean structure similar to:
+
+src/
+  app/
+  components/
+    layout/
+    navigation/
+    forms/
+    preview/
+    templates/
+    qr/
+    printing/
+  features/
+    counter-stand/
+      steps/
+      components/
+      hooks/
+      services/
+    parcel-labels/
+      steps/
+      components/
+      hooks/
+      services/
+    redemption/
+  firebase/
+    config/
+    auth/
+    firestore/
+    storage/
+  hooks/
+  lib/
+  types/
+  utils/
+  styles/
+
+functions/
+  src/
+    auth/
+    labels/
+    redemption/
+    shops/
+    shared/
+
+public/
+  assets/
+  templates/
+
+Also include:
+
+- Firestore security rules.
+- Firebase Storage security rules.
+- Firebase Functions configuration.
+- `.env.example`.
+- `.gitignore`.
+- `README.md`.
+- Required deployment configuration.
+- Tests.
+
+Adapt the structure if necessary, but keep frontend, backend, templates, QR generation and print generation separate.
+
+# 28. CODE QUALITY REQUIREMENTS
+
+- TypeScript strict mode.
+- No `any` used as a shortcut.
+- No unnecessary duplicated components.
+- No fake backend services.
+- No mock persistence presented as real Firestore.
+- No permanent hard-coded sample data in production.
+- No dead-end navigation.
+- No inert buttons.
+- No incomplete event handlers.
+- No hidden security bypasses.
+- No disabled controls that should be active.
+- No broken imports.
+- No TypeScript errors.
+- No build errors.
+- No runtime errors.
+
+Use reusable hooks and shared types.
+
+Create a central configuration for available templates, destination types, colour presets and print dimensions.
+
+# 29. TESTING REQUIREMENTS
+
+Test the entire user journey.
+
+## Counter Stand tests
+
+- Open the counter stand builder.
+- Select every QR destination type.
+- Change business categories.
+- Change template categories.
+- Select different template cards.
+- Upload a logo.
+- Enter merchant details.
+- Configure each QR type.
+- Change QR pattern.
+- Change centre logo.
+- Change ink colour.
+- Change scan frame.
+- Select all colour presets.
+- Change headings and text.
+- Check the live preview.
+- Check QR readability.
+- Generate the 4 × 6 PDF.
+- Generate A4 two-card PDF.
+- Generate 300 DPI PNG.
+- Test validation checklist.
+
+## Parcel Labels tests
+
+- Select each label size.
+- Test custom dimensions.
+- Switch one-label/full-sheet preview.
+- Change print colour.
+- Change layout style.
+- Toggle every extra.
+- Change thank-you text.
+- Change offer text.
+- Select each coupon option.
+- Change validity.
+- Enable and disable stamps.
+- Set WhatsApp reorder number.
+- Sign in using Google.
+- Generate unique label batches.
+- Download label PDFs.
+- Scan generated QR codes.
+- Redeem an unused code.
+- Attempt to redeem the same code again.
+- Test expired codes.
+- Test concurrent redemption attempts.
+- Verify the one-coupon and one-stamp restrictions.
+
+## Security tests
+
+Test with:
+
+- Unauthenticated user.
+- User A.
+- User B.
+- Customer account.
+- Invalid token.
+- Expired token.
+- Reused token.
+
+Verify that User A cannot view or modify User B's private shop, logo, labels, offers or redemption records.
+
+Verify that customers cannot create or modify merchant data.
+
+Use Firebase Emulator Suite where appropriate for automated Rules and Functions tests.
+
+# 30. ACCEPTANCE CRITERIA
+
+The application is considered complete only when:
+
+1. The reference layout has been recreated accurately.
+2. Both builders work independently.
+3. All six Counter Stand steps function.
+4. All five Parcel Labels steps function.
+5. All menus and visible selections work.
+6. All visible settings work.
+7. The template selection updates the actual design.
+8. The live preview reacts to all relevant changes.
+9. Merchant details persist correctly.
+10. Firebase authentication works.
+11. Firestore saves private user-owned projects.
+12. Logo uploads work securely.
+13. QR generation produces scannable codes.
+14. PDF downloads have correct physical dimensions.
+15. PNG downloads are genuinely 300 DPI.
+16. Parcel batches generate unique codes.
+17. Redemption is server-validated and single-use.
+18. Coupon validity and anti-abuse restrictions work.
+19. Firebase rules deny unauthorised access.
+20. No private keys, passwords or service credentials are exposed.
+21. The production build completes successfully.
+22. The application runs without console errors.
+
+# 31. REQUIRED DELIVERABLES
+
+Create the working project, not merely a written explanation.
+
+Provide:
+
+1. Complete React application.
+2. Full source code.
+3. Firebase integration.
+4. Firestore data model.
+5. Firestore security rules.
+6. Storage security rules.
+7. Cloud Functions source.
+8. Google sign-in integration.
+9. Complete template registry.
+10. QR generation module.
+11. Live preview engine.
+12. PDF generation engine.
+13. PNG export engine.
+14. Parcel batch-generation system.
+15. Customer redemption page.
+16. Automated tests.
+17. `.env.example`.
+18. `.gitignore`.
+19. README with setup and deployment instructions.
+
+Include a Firebase setup checklist identifying any action that genuinely needs to be completed in the Firebase Console, such as enabling Google sign-in, registering the web app, configuring App Check or deploying rules and functions.
+
+Do not claim that these actions have been completed unless they have actually been verified.
+
+# 32. FINAL IMPLEMENTATION INSTRUCTIONS
+
+This is a complete application reconstruction assignment.
+
+Do not simplify the workflows.
+
+Do not remove settings to save development effort.
+
+Do not substitute a generic QR-code generator for the actual reference application.
+
+Do not build only the initial screen.
+
+Do not use sample data as the final implementation.
+
+Do not stop after making the UI visually convincing.
+
+Do not leave the backend disconnected.
+
+Do not expose credentials.
+
+Do not ask me to break this assignment into phases.
+
+Make the best implementation decisions independently.
+
+First analyse the attached video and voice-over, then implement the complete application.
+
+After implementation, run the build and the available tests, fix the errors, and verify both workflows end to end.
+
+Where Firebase access or configuration requires my interaction, explain the precise action needed without requesting sensitive credentials.
+
+The final result must be a faithful, functional, secure VISTARO implementation of the reference application—not a simplified approximation.
+
+**Priority order:**
+1. Functional accuracy.
+2. UI and template fidelity.
+3. Complete workflow reconstruction.
+4. Firebase data integrity.
+5. Security.
+6. Accurate print output.
+7. Responsive behaviour.
+8. Maintainable code.
