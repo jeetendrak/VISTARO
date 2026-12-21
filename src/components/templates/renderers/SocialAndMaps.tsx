@@ -30,6 +30,7 @@ import {
   tInk,
   tSoft,
   tSurface,
+  wrapMovable,
 } from '../shared';
 
 export function renderSocialAndMaps(ctx: RendererCtx): React.ReactNode | null {
@@ -45,6 +46,7 @@ export function renderSocialAndMaps(ctx: RendererCtx): React.ReactNode | null {
         : theme.isDark
           ? `linear-gradient(155deg, ${theme.bg} 0%, ${theme.surface} 100%)`
           : `linear-gradient(155deg, ${theme.accent} 0%, ${theme.qrInk} 100%)`;
+      const glowLabel = pickLabel(ctx, 'FOLLOW');
       return (
         <div className={base} style={{ background: bg, color: '#FFFFFF' }}>
           <div className={`${pad} flex flex-col items-center justify-between h-full text-center`}>
@@ -58,14 +60,24 @@ export function renderSocialAndMaps(ctx: RendererCtx): React.ReactNode | null {
               <div className={`font-extrabold leading-tight mt-0.5 break-words ${compact ? 'text-[8.8px]' : 'text-[15.5px]'}`}>
                 {pickHeadline(ctx, 'Follow us on Instagram')}
               </div>
+              {glowLabel.trim().length > 0 &&
+                wrapMovable(
+                  ctx,
+                  'label',
+                  <span
+                    className={`mt-1 inline-flex items-center px-2 py-0.5 rounded-full bg-white/22 backdrop-blur-[1px] border border-white/30 font-bold uppercase tracking-widest leading-none ${compact ? 'text-[3.1px]' : 'text-[5.5px]'}`}
+                  >
+                    {glowLabel}
+                  </span>,
+                )}
             </div>
-            <div className="bg-white rounded-2xl p-2 shadow-md w-[66%] aspect-square flex items-center justify-center">
+            <div className="bg-white rounded-2xl p-2 shadow-md w-[64%] aspect-square flex items-center justify-center">
               <QrBox ctx={ctx} widthPct={100} frame="none" ink={ctx.isDefaultTheme ? '#C13584' : theme.accent} />
             </div>
             <div className="bg-white text-[#111816] rounded-xl px-2.5 py-1.5 w-full flex flex-col items-center gap-0.5">
-              {blocks.showShortLink && (
+              {(blocks.showShortLink || ctx.hasCustomFooter) && (
                 <span className={`font-bold truncate max-w-full ${compact ? 'text-[5.2px]' : 'text-[9.2px]'}`}>
-                  @{igHandle}
+                  {pickFooter(ctx, `@${igHandle}`)}
                 </span>
               )}
               {blocks.showContacts && (
@@ -79,9 +91,6 @@ export function renderSocialAndMaps(ctx: RendererCtx): React.ReactNode | null {
               <span className={`opacity-60 break-words ${compact ? 'text-[3.2px]' : 'text-[5.8px]'}`}>
                 {pickSubtext(ctx, 'Tag us in your posts')}
               </span>
-              {ctx.hasCustomFooter && (
-                <span className={`opacity-60 truncate max-w-full ${compact ? 'text-[2.8px]' : 'text-[5px]'}`}>{ctx.footer}</span>
-              )}
             </div>
           </div>
         </div>

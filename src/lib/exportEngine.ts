@@ -38,6 +38,12 @@ async function renderStandeeCanvas(
     ctx.strokeRect(bleedPx + safeW * 0.05, bleedPx + safeH * 0.04, safeW * 0.9, safeH * 0.92);
   }
 
+  const scale = safeW / 238;
+  const offOf = (id: keyof NonNullable<CounterStandState['elementOffsets']>) => {
+    const o = state.elementOffsets?.[id];
+    return { x: (o?.x || 0) * scale, y: (o?.y || 0) * scale };
+  };
+
   const centerX = widthPx / 2;
   const businessName = state.brand.businessName.trim() || 'Your Business';
   const topTextColor = isBoldTop ? (theme.isDark ? '#111816' : '#FFFFFF') : theme.ink;
@@ -46,12 +52,14 @@ async function renderStandeeCanvas(
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
   if (state.blocks.showBrand) {
+    const brandOff = offOf('brand');
     ctx.fillStyle = isBoldTop ? topTextColor : theme.muted;
     ctx.font = `600 ${Math.round(safeW * 0.036)}px "Plus Jakarta Sans", system-ui, sans-serif`;
-    ctx.fillText(businessName.toUpperCase(), centerX, bleedPx + safeH * 0.09);
+    ctx.fillText(businessName.toUpperCase(), centerX + brandOff.x, bleedPx + safeH * 0.09 + brandOff.y);
   }
 
   // Headline (wrapped safely)
+  const headOff = offOf('headline');
   ctx.fillStyle = topTextColor;
   const headFontSize = template.archetype === 'plain-wifi' ? Math.round(safeW * 0.19) : Math.round(safeW * 0.082);
   ctx.font = `800 ${headFontSize}px "Plus Jakarta Sans", system-ui, sans-serif`;
@@ -72,22 +80,24 @@ async function renderStandeeCanvas(
   if (line) lines.push(line);
   const headStartY = bleedPx + safeH * (template.archetype === 'plain-wifi' ? 0.19 : 0.165);
   lines.slice(0, 2).forEach((ln, idx) => {
-    ctx.fillText(ln, centerX, headStartY + idx * headFontSize * 1.12);
+    ctx.fillText(ln, centerX + headOff.x, headStartY + idx * headFontSize * 1.12 + headOff.y);
   });
 
   // Subtext
+  const subOff = offOf('subtext');
   ctx.fillStyle = isBoldTop ? `${topTextColor}DD` : theme.muted;
   ctx.font = `500 ${Math.round(safeW * 0.034)}px "DM Sans", system-ui, sans-serif`;
   const subText =
     state.destination === 'wifi' && template.archetype === 'plain-wifi'
       ? `Network: ${state.destDetails.wifiSsid.trim() || 'Shop_Guest'}`
       : (state.subtext || template.defaultSubtext).trim();
-  ctx.fillText(subText.slice(0, 56), centerX, bleedPx + safeH * 0.295);
+  ctx.fillText(subText.slice(0, 56), centerX + subOff.x, bleedPx + safeH * 0.295 + subOff.y);
 
   // QR white panel + crisp generated QR code
+  const qrOff = offOf('qr');
   const qrBoxSize = Math.round(safeW * 0.62);
-  const qrX = Math.round(centerX - qrBoxSize / 2);
-  const qrY = Math.round(bleedPx + safeH * 0.36);
+  const qrX = Math.round(centerX - qrBoxSize / 2 + qrOff.x);
+  const qrY = Math.round(bleedPx + safeH * 0.36 + qrOff.y);
 
   ctx.fillStyle = '#FFFFFF';
   ctx.beginPath();
@@ -141,22 +151,61 @@ async function renderStandeeCanvas(
   }
 
   // Label pill below QR
+  const lblOff = offOf('label');
   const pillText = (state.labelText || template.defaultLabel || 'SCAN ME').toUpperCase();
   const pillW = Math.round(safeW * 0.34);
   const pillH = Math.round(safeH * 0.046);
-  const pillY = qrY + qrBoxSize + 42;
-  ctx.fillStyle = theme.isDark ? theme.accent : theme.accent;
+  const pillX = centerX - pillW / 2 + lblOff.x;
+  const pillY = qrY + qrBoxSize + 42 - qrOff.y + lblOff.y;
+  ctx.fillStyle = theme.accent;
   ctx.beginPath();
-  ctx.roundRect(centerX - pillW / 2, pillY, pillW, pillH, pillH / 2);
+  ctx.roundRect(pillX, pillY, pillW, pillH, pillH / 2);
   ctx.fill();
   ctx.fillStyle = theme.isDark ? '#111816' : '#FFFFFF';
   ctx.font = `700 ${Math.round(safeW * 0.032)}px "Plus Jakarta Sans", system-ui, sans-serif`;
-  ctx.fillText(pillText, centerX, pillY + pillH / 2 + 1);
+  ctx.fillText(pillText, pillX + pillW / 2, pillY + pillH / 2 + 1);
+
+  // Required destination detail line (so printed standees include UPI/WiFi/WhatsApp/IG details)
+  const detailParts: string[] = [];
+  if (state.destination === 'upi') {
+    if (state.destDetails.upiId.trim()) detailParts.push(state.destDetails.upiId.trim());
+    if (state.destDetails.upiAmount.trim()) detailParts.push(`₹${state.destDetails.upiAmount.trim()}`);
+    if (state.destDetails.upiNote.trim()) detailParts.push(state.destDetails.upiNote.trim());
+  } else if (state.destination === 'wifi') {
+    if (state.destDetails.wifiSsid.trim()) detailParts.push(`WiFi: ${state.destDetails.wifiSsid.trim()}`);
+    if (state.destDetails.wifiSecurity !== 'nopass' && state.destDetails.wifiPassword) {
+      detailParts.push(`Pass: ${state.destDetails.wifiPassword}`);
+    } else if (state.destDetails.wifiSecurity === 'nopass') {
+      detailParts.push('Open network');
+    }
+    if (state.destDetails.wifiHidden) detailParts.push('Hidden');
+  } else if (state.destination === 'whatsapp') {
+    if (state.destDetails.whatsappPhone.trim()) detailParts.push(state.destDetails.whatsappPhone.trim());
+  } else if (state.destination === 'instagram') {
+    if (state.destDetails.instagramHandle.trim()) {
+      detailParts.push(`@${state.destDetails.instagramHandle.trim().replace(/^@/, '')}`);
+    }
+  } else if (state.destination === 'website') {
+    if (state.destDetails.websiteUrl.trim()) {
+      detailParts.push(state.destDetails.websiteUrl.trim().replace(/^https?:\/\//, ''));
+    }
+  }
+  if (detailParts.length > 0) {
+    const detOff = offOf('details');
+    ctx.fillStyle = theme.ink;
+    ctx.font = `600 ${Math.round(safeW * 0.027)}px "DM Sans", system-ui, sans-serif`;
+    ctx.fillText(detailParts.join(' · ').slice(0, 56), centerX + detOff.x, bleedPx + safeH * 0.845 + detOff.y);
+  }
 
   // Footer / attribution
+  const footOff = offOf('footer');
   ctx.fillStyle = theme.muted;
   ctx.font = `500 ${Math.round(safeW * 0.028)}px "DM Sans", system-ui, sans-serif`;
-  ctx.fillText((state.footer || template.defaultFooter || 'Scan the QR code with your phone camera').slice(0, 60), centerX, bleedPx + safeH * 0.89);
+  ctx.fillText(
+    (state.footer || template.defaultFooter || 'Scan the QR code with your phone camera').slice(0, 60),
+    centerX + footOff.x,
+    bleedPx + safeH * 0.89 + footOff.y,
+  );
 
   ctx.fillStyle = `${theme.muted}BB`;
   ctx.font = `600 ${Math.round(safeW * 0.022)}px "Plus Jakarta Sans", system-ui, sans-serif`;

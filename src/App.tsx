@@ -104,6 +104,7 @@ function createDefaultCounterState(): CounterStandState {
     footer: initialTemplate.defaultFooter,
     labelText: initialTemplate.defaultLabel,
     printUnit: 'in',
+    elementOffsets: {},
   };
 }
 
@@ -223,6 +224,7 @@ function VistaroApp() {
       brand: { ...defaults.brand, ...(loaded.brand || {}) },
       destDetails: { ...defaults.destDetails, ...(loaded.destDetails || {}) },
       blocks: { ...defaults.blocks, ...(loaded.blocks || {}) },
+      elementOffsets: { ...(loaded.elementOffsets || {}) },
     };
   });
 
@@ -393,9 +395,25 @@ function VistaroApp() {
     setCounterState((prev) => {
       const nextDetails = { ...prev.destDetails, ...patch };
       const nextBrand = { ...prev.brand };
-      // Automatically keep contact rows synced when QR destination fields are edited
-      if (typeof patch.instagramHandle === 'string' && (!prev.brand.instagram || prev.brand.instagram === prev.destDetails.instagramHandle)) {
-        nextBrand.instagram = patch.instagramHandle;
+      let nextFooter = prev.footer;
+      // Automatically keep contact rows & footer synced when QR destination fields are edited
+      if (typeof patch.instagramHandle === 'string') {
+        const cleanNext = patch.instagramHandle.trim().replace(/^@/, '');
+        const formattedNext = cleanNext ? `@${cleanNext}` : '';
+        const prevClean = prev.destDetails.instagramHandle.trim().replace(/^@/, '');
+        const prevFormatted = prevClean ? `@${prevClean}` : '';
+        if (!prev.brand.instagram || prev.brand.instagram === prev.destDetails.instagramHandle) {
+          nextBrand.instagram = patch.instagramHandle;
+        }
+        const tpl = getTemplateById(prev.templateId);
+        const footerMatchesOldHandle =
+          prev.footer.trim() === '' ||
+          prev.footer.trim().toLowerCase() === '@yourshop' ||
+          prev.footer.trim() === prevFormatted ||
+          (tpl.defaultFooter.trim().toLowerCase() === '@yourshop' && prev.footer === tpl.defaultFooter);
+        if (prev.destination === 'instagram' && formattedNext && footerMatchesOldHandle) {
+          nextFooter = formattedNext;
+        }
       }
       if (typeof patch.whatsappPhone === 'string' && (!prev.brand.phone || prev.brand.phone === prev.destDetails.whatsappPhone)) {
         nextBrand.phone = patch.whatsappPhone;
@@ -403,7 +421,7 @@ function VistaroApp() {
       if (typeof patch.websiteUrl === 'string' && (!prev.brand.website || prev.brand.website === prev.destDetails.websiteUrl)) {
         nextBrand.website = patch.websiteUrl;
       }
-      return { ...prev, destDetails: nextDetails, brand: nextBrand };
+      return { ...prev, destDetails: nextDetails, brand: nextBrand, footer: nextFooter };
     });
   }, []);
 
@@ -420,6 +438,11 @@ function VistaroApp() {
       const keepCurrent = available.some((t) => t.id === prev.templateId);
       const nextTemplate = keepCurrent ? getTemplateById(prev.templateId) : available[0];
       const destMeta = DESTINATIONS.find((d) => d.id === dest);
+      const cleanIg = prev.destDetails.instagramHandle.trim().replace(/^@/, '');
+      const syncedFooter =
+        dest === 'instagram' && cleanIg && nextTemplate.defaultFooter.trim().toLowerCase() === '@yourshop'
+          ? `@${cleanIg}`
+          : nextTemplate.defaultFooter;
       return {
         ...prev,
         destination: dest,
@@ -427,22 +450,31 @@ function VistaroApp() {
         themeId: keepCurrent ? prev.themeId : nextTemplate.defaultThemeId,
         headline: keepCurrent ? prev.headline : nextTemplate.defaultHeadline,
         subtext: keepCurrent ? prev.subtext : nextTemplate.defaultSubtext,
-        footer: keepCurrent ? prev.footer : nextTemplate.defaultFooter,
+        footer: keepCurrent ? prev.footer : syncedFooter,
         labelText: keepCurrent ? prev.labelText : (nextTemplate.defaultLabel || destMeta?.defaultLabelText || 'Scan us'),
+        elementOffsets: keepCurrent ? prev.elementOffsets : {},
       };
     });
   }, []);
 
   const handleSelectTemplate = useCallback((template: StandTemplate) => {
-    setCounterState((prev) => ({
-      ...prev,
-      templateId: template.id,
-      themeId: template.defaultThemeId || prev.themeId,
-      headline: template.defaultHeadline,
-      subtext: template.defaultSubtext,
-      footer: template.defaultFooter,
-      labelText: template.defaultLabel,
-    }));
+    setCounterState((prev) => {
+      const cleanIg = prev.destDetails.instagramHandle.trim().replace(/^@/, '');
+      const syncedFooter =
+        prev.destination === 'instagram' && cleanIg && template.defaultFooter.trim().toLowerCase() === '@yourshop'
+          ? `@${cleanIg}`
+          : template.defaultFooter;
+      return {
+        ...prev,
+        templateId: template.id,
+        themeId: template.defaultThemeId || prev.themeId,
+        headline: template.defaultHeadline,
+        subtext: template.defaultSubtext,
+        footer: syncedFooter,
+        labelText: template.defaultLabel,
+        elementOffsets: {},
+      };
+    });
   }, []);
 
   const updateParcel = useCallback((patch: Partial<ParcelState>) => {
@@ -533,6 +565,7 @@ function VistaroApp() {
         template={activeTemplate}
         theme={activeTheme}
         qrValidation={qrValidation}
+        onUpdate={updateCounter}
         onGoToStep={(step) => setCounterStep(step)}
         onToast={showToast}
       />

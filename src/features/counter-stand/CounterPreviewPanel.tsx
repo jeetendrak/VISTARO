@@ -1,6 +1,25 @@
-import React, { useState } from 'react';
-import { Download, CheckCircle2, AlertCircle, FileDown, Image as ImageIcon, Loader2 } from 'lucide-react';
-import { CounterStandState, StandTemplate, StandTheme } from '../../types/vistaro';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import {
+  Download,
+  CheckCircle2,
+  AlertCircle,
+  FileDown,
+  Image as ImageIcon,
+  Loader2,
+  Move,
+  ArrowUp,
+  ArrowDown,
+  ArrowLeft,
+  ArrowRight,
+  RotateCcw,
+} from 'lucide-react';
+import {
+  CounterStandState,
+  ElementOffset,
+  StandElementId,
+  StandTemplate,
+  StandTheme,
+} from '../../types/vistaro';
 import { QrValidationResult } from '../../lib/qrPayload';
 import { getContrastRatio, resolveQrInk } from '../../data/themes';
 import { StandPreviewCard } from '../../components/templates/StandPreviewCard';
@@ -15,8 +34,26 @@ interface CounterPreviewPanelProps {
   template: StandTemplate;
   theme: StandTheme;
   qrValidation: QrValidationResult;
+  onUpdate: (patch: Partial<CounterStandState>) => void;
   onGoToStep: (step: 'brand' | 'details') => void;
   onToast: (msg: string) => void;
+}
+
+const ELEMENT_OPTIONS: Array<{ id: StandElementId; label: string }> = [
+  { id: 'qr', label: 'QR' },
+  { id: 'headline', label: 'Headline' },
+  { id: 'subtext', label: 'Subtext' },
+  { id: 'label', label: 'Label' },
+  { id: 'footer', label: 'Footer' },
+  { id: 'brand', label: 'Brand' },
+  { id: 'details', label: 'Details' },
+  { id: 'nfc', label: 'NFC' },
+];
+
+const STEP_SIZES = [2, 6, 16] as const;
+
+function clamp(val: number, min: number, max: number): number {
+  return Math.max(min, Math.min(max, Math.round(val)));
 }
 
 export const CounterPreviewPanel: React.FC<CounterPreviewPanelProps> = ({
@@ -24,16 +61,150 @@ export const CounterPreviewPanel: React.FC<CounterPreviewPanelProps> = ({
   template,
   theme,
   qrValidation,
+  onUpdate,
   onGoToStep,
   onToast,
 }) => {
   const [exporting, setExporting] = useState<string | null>(null);
+  const [isMoveMode, setIsMoveMode] = useState(false);
+  const [selectedEl, setSelectedEl] = useState<StandElementId>('qr');
+  const [nudgeStep, setNudgeStep] = useState<(typeof STEP_SIZES)[number]>(6);
+  const stageRef = useRef<HTMLDivElement | null>(null);
+  const dragStateRef = useRef<{
+    id: StandElementId;
+    startX: number;
+    startY: number;
+    originX: number;
+    originY: number;
+  } | null>(null);
+
+  const elementOffsets = useMemo(() => state.elementOffsets || {}, [state.elementOffsets]);
+  const hasAnyOffset = useMemo(
+    () =>
+      Object.values(elementOffsets).some(
+        (off) => off && (Math.abs(off.x) > 0 || Math.abs(off.y) > 0),
+      ),
+    [elementOffsets],
+  );
+
+  const currentOffset: ElementOffset = elementOffsets[selectedEl] || { x: 0, y: 0 };
+
+  const setOffset = useCallback(
+    (id: StandElementId, next: ElementOffset) => {
+      const clampedX = clamp(next.x, -95, 95);
+      const clampedY = clamp(next.y, -135, 135);
+      onUpdate({
+        elementOffsets: {
+          ...(state.elementOffsets || {}),
+          [id]: { x: clampedX, y: clampedY },
+        },
+      });
+    },
+    [onUpdate, state.elementOffsets],
+  );
+
+  const nudge = useCallback(
+    (dx: number, dy: number) => {
+      const cur = elementOffsets[selectedEl] || { x: 0, y: 0 };
+      setOffset(selectedEl, { x: cur.x + dx, y: cur.y + dy });
+    },
+    [elementOffsets, selectedEl, setOffset],
+  );
+
+  const resetElement = useCallback(
+    (id: StandElementId) => {
+      const next = { ...(state.elementOffsets || {}) };
+      delete next[id];
+      onUpdate({ elementOffsets: next });
+    },
+    [onUpdate, state.elementOffsets],
+  );
+
+  const resetAllOffsets = useCallback(() => {
+    onUpdate({ elementOffsets: {} });
+    onToast('Layout positions reset to default.');
+  }, [onUpdate, onToast]);
+
+  // Direct pointer drag inside the preview card while Move mode is enabled
+  const handleCardPointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (!isMoveMode) return;
+    const target = (e.target as HTMLElement | null)?.closest<HTMLElement>('[data-move-id]');
+    if (!target) return;
+    const id = target.dataset.moveId as StandElementId | undefined;
+    if (!id) return;
+    e.preventDefault();
+    e.stopPropagation();
+    setSelectedEl(id);
+    const origin = elementOffsets[id] || { x: 0, y: 0 };
+    dragStateRef.current = {
+      id,
+      startX: e.clientX,
+      startY: e.clientY,
+      originX: origin.x,
+      originY: origin.y,
+    };
+  };
+
+  useEffect(() => {
+    if (!isMoveMode) return;
+
+    const onPointerMove = (e: PointerEvent) => {
+      const drag = dragStateRef.current;
+      if (!drag) return;
+      const dx = e.clientX - drag.startX;
+      const dy = e.clientY - drag.startY;
+      setOffset(drag.id, { x: drag.originX + dx, y: drag.originY + dy });
+    };
+
+    const onPointerUp = () => {
+      dragStateRef.current = null;
+    };
+
+    window.addEventListener('pointermove', onPointerMove);
+    window.addEventListener('pointerup', onPointerUp);
+    window.addEventListener('pointercancel', onPointerUp);
+    return () => {
+      window.removeEventListener('pointermove', onPointerMove);
+      window.removeEventListener('pointerup', onPointerUp);
+      window.removeEventListener('pointercancel', onPointerUp);
+    };
+  }, [isMoveMode, setOffset]);
+
+  // Intercept arrow keys while in Move mode so user can nudge smoothly
+  useEffect(() => {
+    if (!isMoveMode) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      const target = e.target as HTMLElement | null;
+      const tag = target?.tagName?.toLowerCase();
+      if (tag === 'input' || tag === 'textarea' || tag === 'select' || target?.isContentEditable) {
+        return;
+      }
+      if (
+        e.key !== 'ArrowUp' &&
+        e.key !== 'ArrowDown' &&
+        e.key !== 'ArrowLeft' &&
+        e.key !== 'ArrowRight'
+      ) {
+        return;
+      }
+      e.preventDefault();
+      e.stopPropagation();
+      const step = e.shiftKey ? 16 : nudgeStep;
+      if (e.key === 'ArrowUp') nudge(0, -step);
+      else if (e.key === 'ArrowDown') nudge(0, step);
+      else if (e.key === 'ArrowLeft') nudge(-step, 0);
+      else if (e.key === 'ArrowRight') nudge(step, 0);
+    };
+    window.addEventListener('keydown', onKeyDown, true);
+    return () => window.removeEventListener('keydown', onKeyDown, true);
+  }, [isMoveMode, nudge, nudgeStep]);
+
   const qrInk = resolveQrInk(theme, state.qrInkMode);
   const contrastRatio = getContrastRatio(qrInk, '#FFFFFF');
   const contrastOk = contrastRatio >= 4.5;
   const businessNameAdded = state.brand.businessName.trim().length > 0;
   const isReadyToPrint = qrValidation.ready;
-  const pendingCount = (qrValidation.ready ? 0 : 1);
+  const pendingCount = qrValidation.ready ? 0 : 1;
 
   const handleExport = async (kind: 'pdf4x6' | 'a4' | 'png') => {
     if (!qrValidation.ready) {
@@ -76,19 +247,43 @@ export const CounterPreviewPanel: React.FC<CounterPreviewPanelProps> = ({
               4 × 6 in · {template.name} (2:3)
             </p>
           </div>
-          <span
-            className={`px-2 py-0.5 rounded-full text-[11px] font-semibold whitespace-nowrap shrink-0 ${
-              isReadyToPrint
-                ? 'bg-[#E3F4EE] text-[#00685A]'
-                : 'bg-[#FEF0A4] text-[#5C4300]'
-            }`}
-          >
-            {isReadyToPrint ? 'Ready' : `${pendingCount} to fill`}
-          </span>
+          <div className="flex items-center gap-1.5 shrink-0">
+            <button
+              type="button"
+              onClick={() => setIsMoveMode((v) => !v)}
+              className={`relative px-2 py-0.5 rounded-full text-[11px] font-semibold inline-flex items-center gap-1 border transition-colors cursor-pointer ${
+                isMoveMode
+                  ? 'bg-[#EAF6F1] border-[#00685A] text-[#00685A]'
+                  : 'bg-white border-[#DCE6E0] text-[#394A43] hover:bg-[#F4F9F6]'
+              }`}
+              title="Move elements up, down, left, or right"
+            >
+              <Move size={10.5} />
+              <span>{isMoveMode ? 'Done' : 'Move'}</span>
+              {!isMoveMode && hasAnyOffset && (
+                <span className="w-1.5 h-1.5 rounded-full bg-[#00685A]" />
+              )}
+            </button>
+            <span
+              className={`px-2 py-0.5 rounded-full text-[11px] font-semibold whitespace-nowrap shrink-0 ${
+                isReadyToPrint
+                  ? 'bg-[#E3F4EE] text-[#00685A]'
+                  : 'bg-[#FEF0A4] text-[#5C4300]'
+              }`}
+            >
+              {isReadyToPrint ? 'Ready' : `${pendingCount} to fill`}
+            </span>
+          </div>
         </div>
 
         {/* Soft Mint Stage with Crop Marks */}
-        <div className="relative rounded-2xl bg-[#EFF5F2] p-5 flex items-center justify-center border border-[#E3ECE7]">
+        <div
+          ref={stageRef}
+          onPointerDownCapture={handleCardPointerDown}
+          className={`relative rounded-2xl bg-[#EFF5F2] p-5 flex items-center justify-center border transition-colors ${
+            isMoveMode ? 'border-[#00685A] ring-2 ring-[#00685A]/15' : 'border-[#E3ECE7]'
+          }`}
+        >
           {/* Outer corner crop ticks */}
           <span className="absolute top-2.5 left-2.5 w-3 h-3 border-t border-l border-[#99ABA2]" />
           <span className="absolute top-2.5 right-2.5 w-3 h-3 border-t border-r border-[#99ABA2]" />
@@ -113,9 +308,141 @@ export const CounterPreviewPanel: React.FC<CounterPreviewPanelProps> = ({
               qrCenter={state.qrCenter}
               qrInkMode={state.qrInkMode}
               qrFrame={state.qrFrame}
+              elementOffsets={elementOffsets}
+              isMoveMode={isMoveMode}
+              selectedElement={selectedEl}
+              onSelectElement={setSelectedEl}
             />
           </div>
         </div>
+
+        {/* Interactive Move / Nudge Controls */}
+        {isMoveMode && (
+          <div className="rounded-xl bg-[#F4F9F6] border border-[#DCE6E0] p-3 flex flex-col gap-2.5">
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-[11px] font-bold text-[#101815]">Move elements</span>
+              <div className="flex items-center gap-1">
+                {STEP_SIZES.map((s) => (
+                  <button
+                    key={s}
+                    type="button"
+                    onClick={() => setNudgeStep(s)}
+                    className={`px-1.5 py-0.5 rounded text-[10px] font-mono font-semibold cursor-pointer transition-colors ${
+                      nudgeStep === s
+                        ? 'bg-[#00685A] text-white'
+                        : 'bg-white border border-[#DCE6E0] text-[#4B5E56] hover:bg-[#EAF6F1]'
+                    }`}
+                  >
+                    {s}px
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            {/* Element Selector */}
+            <div className="flex flex-wrap gap-1">
+              {ELEMENT_OPTIONS.map((opt) => {
+                const off = elementOffsets[opt.id];
+                const moved = Boolean(off && (off.x !== 0 || off.y !== 0));
+                const active = selectedEl === opt.id;
+                return (
+                  <button
+                    key={opt.id}
+                    type="button"
+                    onClick={() => setSelectedEl(opt.id)}
+                    className={`px-2 py-1 rounded-full text-[10.5px] font-semibold inline-flex items-center gap-1 border transition-colors cursor-pointer ${
+                      active
+                        ? 'bg-[#00685A] border-[#00685A] text-white'
+                        : 'bg-white border-[#DCE6E0] text-[#394A43] hover:bg-[#EAF6F1]'
+                    }`}
+                  >
+                    <span>{opt.label}</span>
+                    {moved && (
+                      <span
+                        className={`w-1.5 h-1.5 rounded-full ${active ? 'bg-[#F5D63D]' : 'bg-[#00685A]'}`}
+                      />
+                    )}
+                  </button>
+                );
+              })}
+            </div>
+
+            {/* D-Pad + Coordinates */}
+            <div className="flex items-center justify-between gap-2 pt-0.5">
+              <div className="grid grid-cols-3 gap-1 w-[94px] shrink-0">
+                <div />
+                <button
+                  type="button"
+                  onClick={() => nudge(0, -nudgeStep)}
+                  className="h-7 rounded-lg bg-white border border-[#DCE6E0] hover:border-[#00685A] hover:text-[#00685A] flex items-center justify-center cursor-pointer"
+                  aria-label="Move up"
+                  title="Move up"
+                >
+                  <ArrowUp size={13} />
+                </button>
+                <div />
+                <button
+                  type="button"
+                  onClick={() => nudge(-nudgeStep, 0)}
+                  className="h-7 rounded-lg bg-white border border-[#DCE6E0] hover:border-[#00685A] hover:text-[#00685A] flex items-center justify-center cursor-pointer"
+                  aria-label="Move left"
+                  title="Move left"
+                >
+                  <ArrowLeft size={13} />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => resetElement(selectedEl)}
+                  className="h-7 rounded-lg bg-white border border-[#DCE6E0] hover:border-[#00685A] hover:text-[#00685A] flex items-center justify-center text-[9px] font-bold cursor-pointer"
+                  title="Center selected element"
+                  aria-label="Center selected element"
+                >
+                  0,0
+                </button>
+                <button
+                  type="button"
+                  onClick={() => nudge(nudgeStep, 0)}
+                  className="h-7 rounded-lg bg-white border border-[#DCE6E0] hover:border-[#00685A] hover:text-[#00685A] flex items-center justify-center cursor-pointer"
+                  aria-label="Move right"
+                  title="Move right"
+                >
+                  <ArrowRight size={13} />
+                </button>
+                <div />
+                <button
+                  type="button"
+                  onClick={() => nudge(0, nudgeStep)}
+                  className="h-7 rounded-lg bg-white border border-[#DCE6E0] hover:border-[#00685A] hover:text-[#00685A] flex items-center justify-center cursor-pointer"
+                  aria-label="Move down"
+                  title="Move down"
+                >
+                  <ArrowDown size={13} />
+                </button>
+                <div />
+              </div>
+
+              <div className="flex flex-col items-end gap-1.5 min-w-0">
+                <div className="font-mono text-[10.5px] text-[#394A43] tabular-nums bg-white border border-[#E3ECE7] rounded-lg px-2 py-1">
+                  X: {currentOffset.x > 0 ? `+${currentOffset.x}` : currentOffset.x} · Y:{' '}
+                  {currentOffset.y > 0 ? `+${currentOffset.y}` : currentOffset.y}
+                </div>
+                <p className="text-[10px] text-[#5C6E67] text-right leading-tight">
+                  Drag on preview or use arrow keys.
+                </p>
+                {hasAnyOffset && (
+                  <button
+                    type="button"
+                    onClick={resetAllOffsets}
+                    className="inline-flex items-center gap-1 text-[10.5px] font-semibold text-[#00685A] hover:underline cursor-pointer"
+                  >
+                    <RotateCcw size={10.5} />
+                    <span>Reset all</span>
+                  </button>
+                )}
+              </div>
+            </div>
+          </div>
+        )}
 
         {/* Export CTA Stack */}
         <div className="flex flex-col gap-2">

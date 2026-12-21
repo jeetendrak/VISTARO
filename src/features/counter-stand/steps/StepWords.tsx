@@ -171,6 +171,9 @@ export const StepWords: React.FC<StepWordsProps> = ({
             placeholder={template.defaultLabel}
             className="w-full rounded-xl bg-[#F2F6F4] border border-[#E0E8E3] px-3.5 py-2.5 text-[13.5px] text-[#101815] focus:bg-white focus:border-[#00685A] transition-colors"
           />
+          <span className="text-[11px] text-[#73847C]">
+            Shown on the card badge or QR tag. Use Move on the preview to reposition.
+          </span>
         </label>
       </div>
     </div>

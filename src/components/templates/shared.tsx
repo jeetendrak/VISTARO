@@ -21,6 +21,8 @@ import {
   QrFrameMode,
   QrInkMode,
   QrPattern,
+  StandElementId,
+  StandLayoutOffsets,
   StandTemplate,
   StandTheme,
 } from '../../types/vistaro';
@@ -60,6 +62,11 @@ export interface RendererCtx {
   websiteText: string;
   contacts: Array<{ icon: React.ReactNode; text: string }>;
   samplePill: string | null;
+  elementOffsets: StandLayoutOffsets;
+  isMoveMode: boolean;
+  selectedElement: StandElementId | null;
+  onSelectElement?: (id: StandElementId) => void;
+  onMarkRendered?: (kind: 'label') => void;
 }
 
 /** Pick theme accent override only when user explicitly changed Stand colours from template default */
@@ -93,19 +100,67 @@ export function tBandText(ctx: RendererCtx, defaultColor = '#FFFFFF'): string {
   return ctx.theme.isDark ? '#111816' : '#FFFFFF';
 }
 
+export function wrapMovable(
+  ctx: RendererCtx,
+  id: StandElementId,
+  node: React.ReactNode,
+  inline = true,
+): React.ReactNode {
+  if (node == null || node === false) return node;
+  if (ctx.compact) return node;
+  const off = ctx.elementOffsets?.[id];
+  const dx = off?.x || 0;
+  const dy = off?.y || 0;
+  const active = ctx.isMoveMode;
+  const isSelected = active && ctx.selectedElement === id;
+
+  if (!active && dx === 0 && dy === 0) {
+    return node;
+  }
+
+  return (
+    <span
+      data-move-id={id}
+      onPointerDown={
+        active && ctx.onSelectElement
+          ? (e) => {
+              e.stopPropagation();
+              ctx.onSelectElement?.(id);
+            }
+          : undefined
+      }
+      className={`${inline ? 'inline-block' : 'block'} transition-shadow ${
+        active
+          ? isSelected
+            ? 'cursor-grab active:cursor-grabbing ring-[1.5px] ring-[#00685A] ring-offset-1 rounded-[4px] bg-[#00685A]/[0.06] relative z-20'
+            : 'cursor-grab active:cursor-grabbing hover:ring-1 hover:ring-dashed hover:ring-[#00685A]/70 rounded-[4px] relative z-10'
+          : ''
+      }`}
+      style={{
+        transform: dx !== 0 || dy !== 0 ? `translate(${dx}px, ${dy}px)` : undefined,
+        touchAction: active ? 'none' : undefined,
+        maxWidth: '100%',
+      }}
+    >
+      {node}
+    </span>
+  );
+}
+
 export function pickHeadline(ctx: RendererCtx, defaultNode: React.ReactNode): React.ReactNode {
-  return ctx.hasCustomHeadline ? ctx.headline : defaultNode;
+  return wrapMovable(ctx, 'headline', ctx.hasCustomHeadline ? ctx.headline : defaultNode);
 }
 
 export function pickSubtext(ctx: RendererCtx, defaultNode: React.ReactNode): React.ReactNode {
-  return ctx.hasCustomSubtext ? ctx.subtext : defaultNode;
+  return wrapMovable(ctx, 'subtext', ctx.hasCustomSubtext ? ctx.subtext : defaultNode);
 }
 
 export function pickFooter(ctx: RendererCtx, defaultNode: React.ReactNode): React.ReactNode {
-  return ctx.hasCustomFooter ? ctx.footer : defaultNode;
+  return wrapMovable(ctx, 'footer', ctx.hasCustomFooter ? ctx.footer : defaultNode);
 }
 
 export function pickLabel(ctx: RendererCtx, defaultLabel: string): string {
+  ctx.onMarkRendered?.('label');
   return ctx.hasCustomLabel ? ctx.labelText : defaultLabel;
 }
 
@@ -152,6 +207,10 @@ export function getContactItems(brand: BrandDetails, compact: boolean) {
       text: brand.website.replace(/^https?:\/\//, ''),
     },
     brand.email && { icon: <Mail size={compact ? 6 : 9} />, text: brand.email },
+    brand.facebook && {
+      icon: <Globe size={compact ? 6 : 9} />,
+      text: brand.facebook.replace(/^https?:\/\/(www\.)?/i, ''),
+    },
     brand.address && { icon: <MapPin size={compact ? 6 : 9} />, text: brand.address },
   ].filter(Boolean) as Array<{ icon: React.ReactNode; text: string }>;
 }
@@ -346,10 +405,35 @@ export const QrBox: React.FC<{
     ? (ctx.labelText || 'SCAN ME')
     : (tagText ?? (ctx.labelText || 'SCAN ME'));
 
+  const qrOff = !ctx.compact ? ctx.elementOffsets?.qr : undefined;
+  const qrDx = qrOff?.x || 0;
+  const qrDy = qrOff?.y || 0;
+  const qrMoveSelected = ctx.isMoveMode && ctx.selectedElement === 'qr';
+
   return (
     <div
-      className={`aspect-square shrink-0 mx-auto box-border overflow-hidden flex items-center justify-center ${rounded} ${className}`}
-      style={{ width: `${widthPct}%`, maxWidth: '100%' }}
+      data-move-id={!ctx.compact ? 'qr' : undefined}
+      onPointerDown={
+        !ctx.compact && ctx.isMoveMode && ctx.onSelectElement
+          ? (e) => {
+              e.stopPropagation();
+              ctx.onSelectElement?.('qr');
+            }
+          : undefined
+      }
+      className={`aspect-square shrink-0 mx-auto box-border overflow-hidden flex items-center justify-center ${rounded} ${className} ${
+        !ctx.compact && ctx.isMoveMode
+          ? qrMoveSelected
+            ? 'cursor-grab active:cursor-grabbing ring-2 ring-[#00685A] ring-offset-1 relative z-20'
+            : 'cursor-grab active:cursor-grabbing hover:ring-1 hover:ring-dashed hover:ring-[#00685A]/70 relative z-10'
+          : ''
+      }`}
+      style={{
+        width: `${widthPct}%`,
+        maxWidth: '100%',
+        transform: !ctx.compact && (qrDx !== 0 || qrDy !== 0) ? `translate(${qrDx}px, ${qrDy}px)` : undefined,
+        touchAction: !ctx.compact && ctx.isMoveMode ? 'none' : undefined,
+      }}
     >
       <StyledQrCode
         value={ctx.qrPayload}
@@ -376,16 +460,13 @@ export const BrandText: React.FC<{
   logoHeight?: string;
 }> = ({ ctx, color, className = '', logoHeight }) => {
   if (!ctx.blocks.showBrand) return null;
-  if (ctx.brand.logoDataUrl) {
-    return (
-      <img
-        src={ctx.brand.logoDataUrl}
-        alt={ctx.businessName}
-        className={`${logoHeight || (ctx.compact ? 'h-3 max-w-[44px]' : 'h-6 max-w-[92px]')} object-contain mx-auto`}
-      />
-    );
-  }
-  return (
+  const node = ctx.brand.logoDataUrl ? (
+    <img
+      src={ctx.brand.logoDataUrl}
+      alt={ctx.businessName}
+      className={`${logoHeight || (ctx.compact ? 'h-3 max-w-[44px]' : 'h-6 max-w-[92px]')} object-contain mx-auto`}
+    />
+  ) : (
     <span
       className={`font-semibold truncate block ${className || (ctx.compact ? 'text-[5.5px]' : 'text-[9.5px]')}`}
       style={{ color: color || ctx.theme.ink }}
@@ -393,6 +474,7 @@ export const BrandText: React.FC<{
       {ctx.businessName}
     </span>
   );
+  return <>{wrapMovable(ctx, 'brand', node)}</>;
 };
 
 export const MicroFooter: React.FC<{ compact: boolean; color?: string }> = ({ compact, color = '#94A3B8' }) => (

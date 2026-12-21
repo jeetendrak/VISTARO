@@ -162,6 +162,23 @@ export interface CounterBlocksState {
   showNfc: boolean;
 }
 
+export type StandElementId =
+  | 'brand'
+  | 'headline'
+  | 'subtext'
+  | 'qr'
+  | 'details'
+  | 'label'
+  | 'footer'
+  | 'nfc';
+
+export interface ElementOffset {
+  x: number;
+  y: number;
+}
+
+export type StandLayoutOffsets = Partial<Record<StandElementId, ElementOffset>>;
+
 export interface CounterStandState {
   destination: DestinationType;
   category: ShopCategoryId;
@@ -180,6 +197,7 @@ export interface CounterStandState {
   footer: string;
   labelText: string;
   printUnit: 'in' | 'mm' | 'cm' | 'px';
+  elementOffsets?: StandLayoutOffsets;
 }
 
 export type ParcelSizeId = '10_per_sheet' | '21_per_sheet' | 'a6_card' | 'thermal_4x6' | 'thermal_4x2' | 'custom';
