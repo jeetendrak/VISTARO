@@ -324,7 +324,9 @@ export const AppShell: React.FC<AppShellProps> = ({
                 <span>
                   {mode === 'counter'
                     ? 'Made in your browser. Your details, logo and WiFi password stay private on this device until you publish.'
-                    : 'Each label works once. Codes are kept with your shop, so a label cannot be used twice.'}
+                    : mode === 'library'
+                      ? 'Your saved QR codes are kept here so you can preview, scan-test, edit, or delete them anytime.'
+                      : 'Each label works once. Codes are kept with your shop, so a label cannot be used twice.'}
                   {saveStatus === 'saving' && ' · Saving...'}
                   {saveStatus === 'saved' && ' · Synced to cloud'}
                 </span>
